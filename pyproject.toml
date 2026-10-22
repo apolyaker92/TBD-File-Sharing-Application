@@ -1,0 +1,16 @@
+[project]
+name = "tbd-file-sharing"
+version = "0.1.0"
+description = "Prototype: peer-to-peer, privacy-first file sharing CLI"
+requires-python = ">=3.10"
+dependencies = [
+    "iroh==1.1.0",
+    "blake3==1.0.11",
+    "spake2==0.9",
+    "keyring==25.7.0",
+    "sqlcipher3==0.6.4",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
