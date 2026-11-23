@@ -79,10 +79,11 @@ class Node:
             try:
                 conn = await network.accept(self.endpoint)
             except iroh.IrohError:
+                await asyncio.sleep(0.1)
                 continue
             if conn is None:
                 return
-            await self._track(conn, incoming=True)
+            self._loop.create_task(self._track(conn, incoming=True))
 
     async def _connect(self, addr: iroh.EndpointAddr) -> str:
         conn = await asyncio.wait_for(self.endpoint.connect(addr, network.ALPN), CONNECT_TIMEOUT)
@@ -106,4 +107,5 @@ class Node:
             pass
         if self._connections.get(device_id) is conn:
             del self._connections[device_id]
+            self._paths.pop(device_id, None)
             self._on_event("peer_disconnected", {"id": device_id})
