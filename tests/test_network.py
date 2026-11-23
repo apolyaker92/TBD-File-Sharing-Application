@@ -17,11 +17,16 @@ class TestNetwork(unittest.IsolatedAsyncioTestCase):
         await self.endpoint.close()
 
     async def connect_other(self):
-        other = await asyncio.wait_for(network.bind_endpoint(iroh.SecretKey.generate()), TIMEOUT)
+        other = await asyncio.wait_for(
+            network.bind_endpoint(iroh.SecretKey.generate()), TIMEOUT
+        )
         self.addAsyncCleanup(other.close)
         ticket = network.create_ticket(self.endpoint)
         conn, server_conn = await asyncio.wait_for(
-            asyncio.gather(network.connect(other, ticket), network.accept(self.endpoint)), TIMEOUT
+            asyncio.gather(
+                network.connect(other, ticket), network.accept(self.endpoint)
+            ),
+            TIMEOUT,
         )
         return other, conn, server_conn
 
@@ -49,9 +54,13 @@ class TestNetwork(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(str(server_conn.remote_id()), str(other.id()))
 
     async def test_wrong_alpn_is_refused(self):
-        other = await asyncio.wait_for(network.bind_endpoint(iroh.SecretKey.generate()), TIMEOUT)
+        other = await asyncio.wait_for(
+            network.bind_endpoint(iroh.SecretKey.generate()), TIMEOUT
+        )
         self.addAsyncCleanup(other.close)
-        addr = iroh.EndpointTicket.from_string(network.create_ticket(self.endpoint)).endpoint_addr()
+        addr = iroh.EndpointTicket.from_string(
+            network.create_ticket(self.endpoint)
+        ).endpoint_addr()
         server = asyncio.ensure_future(network.accept(self.endpoint))
         with self.assertRaises(iroh.IrohError):
             await asyncio.wait_for(other.connect(addr, b"not/our/app"), TIMEOUT)
@@ -63,7 +72,9 @@ class TestNetwork(unittest.IsolatedAsyncioTestCase):
 
     async def test_accept_returns_none_after_close(self):
         await self.endpoint.close()
-        self.assertIsNone(await asyncio.wait_for(network.accept(self.endpoint), TIMEOUT))
+        self.assertIsNone(
+            await asyncio.wait_for(network.accept(self.endpoint), TIMEOUT)
+        )
 
     async def test_describe_path_reports_kind(self):
         _, conn, _ = await self.connect_other()

@@ -51,9 +51,19 @@ uv run punchdrop --dev
 
 ```bash
 uv run poe test    # unit tests
-uv run poe lint    # ruff check + pylint
+uv run poe lint    # ruff check + pylint + basedpyright + ensure that the generated types are up to date + frontend tsc + oxlint
 uv run poe format  # ruff format
 ```
+
+### Type-gen 
+
+Typescript types are auto-generated from API models defined in the Python backend, represented as TypedDicts. Any time a change is made to one of the Python models, the TypeScript types must be regenerated using:
+
+```bash
+uv run poe gen-types
+```
+
+`uv run poe build-ui` regenerates them automatically before building.
 
 ## Built with
 

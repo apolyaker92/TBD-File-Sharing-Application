@@ -1,7 +1,13 @@
-import { useState } from 'react'
-import { call } from '../api.js'
+import { useState, type ReactNode } from 'react'
+import { call } from '../api'
 
-export default function CopyText({ value, children, className = '' }) {
+interface CopyTextProps {
+  value: string
+  children: ReactNode
+  className?: string
+}
+
+export default function CopyText({ value, children, className = '' }: CopyTextProps) {
   const [copied, setCopied] = useState(false)
 
   async function copy() {

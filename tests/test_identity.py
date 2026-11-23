@@ -44,8 +44,12 @@ class TestGetPrivateKey(unittest.TestCase):
 
     def test_loads_existing_key(self):
         existing = iroh.SecretKey.generate()
-        self.fake.store[(identity.SERVICE_NAME, identity.KEYNAME)] = existing.to_bytes().hex()
-        self.assertEqual(str(identity.get_private_key().public()), str(existing.public()))
+        self.fake.store[(identity.SERVICE_NAME, identity.KEYNAME)] = (
+            existing.to_bytes().hex()
+        )
+        self.assertEqual(
+            str(identity.get_private_key().public()), str(existing.public())
+        )
 
 
 if __name__ == "__main__":

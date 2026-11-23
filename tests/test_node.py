@@ -3,23 +3,26 @@ import unittest
 
 import iroh
 
-from punchdrop.node import Node
+from punchdrop.node import Node, PeerConnected, PeerDisconnected, StatusChanged
 
 TIMEOUT = 30
 
 
 def start_node():
     events = queue.Queue()
-    node = Node(iroh.SecretKey.generate(), on_event=lambda name, payload: events.put((name, payload)))
+    node = Node(
+        iroh.SecretKey.generate(),
+        on_event=events.put,
+    )
     node.start()
     return node, events
 
 
-def wait_for(events, name):
+def wait_for(events, kind):
     while True:
-        event_name, payload = events.get(timeout=TIMEOUT)
-        if event_name == name:
-            return payload
+        event = events.get(timeout=TIMEOUT)
+        if isinstance(event, kind):
+            return event
 
 
 class TestNode(unittest.TestCase):
@@ -36,7 +39,9 @@ class TestNode(unittest.TestCase):
     def test_reports_online_with_ticket(self):
         self.assertEqual(self.a.status, "online")
         self.assertTrue(self.a.ticket().startswith("endpoint"))
-        self.assertEqual(wait_for(self.a_events, "node_status"), {"status": "online"})
+        self.assertEqual(
+            wait_for(self.a_events, StatusChanged), StatusChanged("online")
+        )
 
     def test_connect_by_id_only(self):
         addr = iroh.EndpointAddr(iroh.EndpointId.from_string(self.a_id), None, [])
@@ -46,19 +51,19 @@ class TestNode(unittest.TestCase):
 
     def test_both_sides_see_the_connection(self):
         self.b.connect(iroh.EndpointTicket.from_string(self.a.ticket()).endpoint_addr())
-        outgoing = wait_for(self.b_events, "peer_connected")
-        incoming = wait_for(self.a_events, "peer_connected")
-        self.assertEqual(outgoing["id"], self.a_id)
-        self.assertFalse(outgoing["incoming"])
-        self.assertEqual(incoming["id"], self.b_id)
-        self.assertTrue(incoming["incoming"])
+        outgoing = wait_for(self.b_events, PeerConnected)
+        incoming = wait_for(self.a_events, PeerConnected)
+        self.assertEqual(outgoing.device_id, self.a_id)
+        self.assertFalse(outgoing.incoming)
+        self.assertEqual(incoming.device_id, self.b_id)
+        self.assertTrue(incoming.incoming)
         self.assertTrue(self.a.is_connected(self.b_id))
 
     def test_disconnect_is_reported_when_peer_closes(self):
         self.b.connect(iroh.EndpointTicket.from_string(self.a.ticket()).endpoint_addr())
-        wait_for(self.a_events, "peer_connected")
+        wait_for(self.a_events, PeerConnected)
         self.b.stop()
-        self.assertEqual(wait_for(self.a_events, "peer_disconnected")["id"], self.b_id)
+        self.assertEqual(wait_for(self.a_events, PeerDisconnected).device_id, self.b_id)
         self.assertFalse(self.a.is_connected(self.b_id))
 
     def test_unreachable_device_raises(self):

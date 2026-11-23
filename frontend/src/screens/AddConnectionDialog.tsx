@@ -1,37 +1,46 @@
 import { useState } from 'react'
-import Button from '../components/Button.jsx'
+import Button from '../components/Button'
 import checkIcon from '../assets/icons/check-ok.svg'
-import { call } from '../api.js'
+import { call, type Connection, type VerifyFailure, type VerifySuccess } from '../api'
 
-const errors = {
+const errors: Record<VerifyFailure, string> = {
   invalid: 'This ID is invalid or could not be verified. The device was not saved. Check the ID and try again.',
   unreachable: 'Could not reach this device. Make sure it is online and running PunchDrop, then try again.',
   self: 'This is your own ID. Enter the ID of the other device.',
   offline: 'PunchDrop is not connected to the network yet. Wait a moment and try again.',
 }
 
-export default function AddConnectionDialog({ onCancel, onSaved }) {
+interface AddConnectionDialogProps {
+  onCancel: () => void
+  onSaved: (connections: Connection[]) => void
+}
+
+export default function AddConnectionDialog({ onCancel, onSaved }: AddConnectionDialogProps) {
   const [input, setInput] = useState('')
-  const [error, setError] = useState(null)
+  const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [verified, setVerified] = useState(null)
+  const [verified, setVerified] = useState<VerifySuccess | null>(null)
   const [nickname, setNickname] = useState('')
 
   async function verify() {
     if (busy || !input.trim()) return
     setBusy(true)
     setError(null)
-    const result = await call('verify_device', input)
-    setBusy(false)
-    if (result.ok) {
-      setVerified(result)
-      setNickname(result.existing_name ?? '')
-    } else {
-      setError(errors[result.reason] ?? errors.invalid)
+    try {
+      const result = await call('verify_device', input)
+      if (result.ok) {
+        setVerified(result)
+        setNickname(result.existing_name ?? '')
+      } else {
+        setError(errors[result.reason])
+      }
+    } finally {
+      setBusy(false)
     }
   }
 
   async function save() {
+    if (!verified) return
     const connections = await call('save_connection', verified.id, nickname)
     onSaved(connections)
   }

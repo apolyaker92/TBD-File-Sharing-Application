@@ -1,19 +1,24 @@
 import { useCallback, useEffect, useState } from 'react'
-import Sidebar from './components/Sidebar.jsx'
-import Connections from './screens/Connections.jsx'
-import AddConnectionDialog from './screens/AddConnectionDialog.jsx'
-import ShareDialog from './screens/ShareDialog.jsx'
-import Transfers from './screens/Transfers.jsx'
-import Settings from './screens/Settings.jsx'
-import { call, onBackendEvent } from './api.js'
+import Sidebar, { type Page } from './components/Sidebar'
+import Connections from './screens/Connections'
+import AddConnectionDialog from './screens/AddConnectionDialog'
+import ShareDialog from './screens/ShareDialog'
+import Transfers from './screens/Transfers'
+import Settings from './screens/Settings'
+import { call, onBackendEvent, type Connection, type Device, type Settings as SettingsData } from './api'
+
+interface Toast {
+  title: string
+  message?: string
+}
 
 export default function App() {
-  const [page, setPage] = useState('connections')
-  const [device, setDevice] = useState(null)
-  const [connections, setConnections] = useState([])
-  const [settings, setSettings] = useState({ auto_accept: false, save_dir: 'Downloads' })
-  const [dialog, setDialog] = useState(null)
-  const [toast, setToast] = useState(null)
+  const [page, setPage] = useState<Page>('connections')
+  const [device, setDevice] = useState<Device | null>(null)
+  const [connections, setConnections] = useState<Connection[]>([])
+  const [settings, setSettings] = useState<SettingsData>({ auto_accept: false, save_dir: 'Downloads' })
+  const [dialog, setDialog] = useState<'add' | 'share' | null>(null)
+  const [toast, setToast] = useState<Toast | null>(null)
   const [noBackend, setNoBackend] = useState(false)
 
   const refresh = useCallback(() => {
@@ -83,7 +88,7 @@ export default function App() {
         />
       )}
       {dialog === 'share' && device && <ShareDialog device={device} onClose={() => setDialog(null)} />}
-{/* TODO: incoming transfer request dialog (UI-07) and transfer progress notifications (UI-08). */}
+      {/* TODO: incoming transfer request dialog (UI-07) and transfer progress notifications (UI-08). */}
       {toast && (
         <div className="toasts">
           <div className="toast">

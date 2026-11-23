@@ -1,7 +1,8 @@
-import Button from '../components/Button.jsx'
-import CopyText from '../components/CopyText.jsx'
+import Button from '../components/Button'
+import CopyText from '../components/CopyText'
+import type { Device } from '../api'
 
-function CopyField({ label, value }) {
+function CopyField({ label, value }: { label: string; value: string }) {
   return (
     <div className="field">
       <p className="caption-medium muted">{label}</p>
@@ -13,7 +14,12 @@ function CopyField({ label, value }) {
   )
 }
 
-export default function ShareDialog({ device, onClose }) {
+interface ShareDialogProps {
+  device: Device
+  onClose: () => void
+}
+
+export default function ShareDialog({ device, onClose }: ShareDialogProps) {
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="dialog">

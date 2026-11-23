@@ -7,7 +7,9 @@ ALPN = b"punchdrop/0"
 
 async def bind_endpoint(key: iroh.SecretKey) -> iroh.Endpoint:
     # TODO: decide on relays and discovery for privacy (self-host iroh-relay, maybe turn off public DNS discovery).
-    options = iroh.EndpointOptions(preset=iroh.preset_n0(), secret_key=key.to_bytes(), alpns=[ALPN])
+    options = iroh.EndpointOptions(
+        preset=iroh.preset_n0(), secret_key=key.to_bytes(), alpns=[ALPN]
+    )
     endpoint = await iroh.Endpoint.bind(options)
     await endpoint.online()
     return endpoint

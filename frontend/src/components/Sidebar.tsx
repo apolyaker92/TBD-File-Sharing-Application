@@ -1,5 +1,6 @@
-import Button from './Button.jsx'
-import CopyText from './CopyText.jsx'
+import Button from './Button'
+import type { Device, NodeStatus } from '../api'
+import CopyText from './CopyText'
 import connectionsActive from '../assets/icons/monitor.svg'
 import connectionsIcon from '../assets/icons/nav-monitor.svg'
 import transfersIcon from '../assets/icons/arrow-left-right.svg'
@@ -10,15 +11,24 @@ import lockIcon from '../assets/icons/lock.svg'
 import onlineDot from '../assets/icons/dot-online.svg'
 import offlineDot from '../assets/icons/dot-offline.svg'
 
-const pages = [
+export type Page = 'connections' | 'transfers' | 'settings'
+
+const pages: { id: Page; label: string; icon: string; activeIcon: string }[] = [
   { id: 'connections', label: 'Connections', icon: connectionsIcon, activeIcon: connectionsActive },
   { id: 'transfers', label: 'Transfers', icon: transfersIcon, activeIcon: transfersActive },
   { id: 'settings', label: 'Settings', icon: settingsIcon, activeIcon: settingsActive },
 ]
 
-const statusText = { starting: 'Starting network…', online: 'Online', error: 'Offline' }
+const statusText: Record<NodeStatus, string> = { starting: 'Starting network…', online: 'Online', error: 'Offline', stopped: 'Offline' }
 
-export default function Sidebar({ page, onNavigate, device, onShare }) {
+interface SidebarProps {
+  page: Page
+  onNavigate: (page: Page) => void
+  device: Device | null
+  onShare: () => void
+}
+
+export default function Sidebar({ page, onNavigate, device, onShare }: SidebarProps) {
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -46,7 +56,7 @@ export default function Sidebar({ page, onNavigate, device, onShare }) {
         )}
         <div className="status">
           <img className="icon" src={device?.status === 'online' ? onlineDot : offlineDot} width="7" height="7" alt="" />
-          <p className="caption muted">{statusText[device?.status] ?? '…'}</p>
+          <p className="caption muted">{device ? statusText[device.status] : '…'}</p>
         </div>
         <div className="key-note">
           <img className="icon" src={lockIcon} width="12" height="12" alt="" />

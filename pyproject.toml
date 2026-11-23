@@ -1,7 +1,7 @@
 [project]
 name = "punchdrop"
 version = "0.1.0"
-description = "Prototype: peer-to-peer, privacy-first file sharing CLI"
+description = "Prototype: peer-to-peer, privacy-first file sharing app"
 requires-python = ">=3.11"
 dependencies = [
     "iroh==1.1.0",
@@ -22,6 +22,7 @@ dev = [
     "ruff>=0.17.6",
     "pylint>=4.1.4",
     "poethepoet>=0.49.0",
+    "basedpyright>=1.40.2",
 ]
 
 [build-system]
@@ -30,9 +31,28 @@ build-backend = "uv_build"
 
 [tool.poe.tasks]
 format = { cmd = "ruff format .", help = "Format code with ruff" }
-lint = { sequence = ["ruff check .", "pylint --errors-only src tests"], default_item_type = "cmd", help = "ruff check + pylint" }
 test = { cmd = "python -m unittest discover -s tests", help = "Run unit tests" }
-build-ui = { cmd = "npm --prefix frontend run build", help = "Build the frontend into src/punchdrop/web" }
+gen-types = { cmd = "python scripts/generate_types.py --types punchdrop.models --api punchdrop.gui:Api=BackendApi --output frontend/src/api.generated.ts", help = "Generate frontend/src/api.generated.ts from the Python models" }
+
+[tool.poe.tasks.lint]
+help = "ruff, pylint, basedpyright, generated types up to date, frontend tsc + oxlint"
+default_item_type = "cmd"
+sequence = [
+    "ruff check .",
+    "pylint --errors-only src tests scripts",
+    "basedpyright",
+    { ref = "gen-types --check" },
+    "npm --prefix frontend run typecheck",
+    "npm --prefix frontend run lint",
+]
+
+[tool.poe.tasks.build-ui]
+help = "Regenerate the API types and build the frontend into src/punchdrop/web"
+default_item_type = "cmd"
+sequence = [
+    { ref = "gen-types" },
+    "npm --prefix frontend run build",
+]
 
 [tool.ruff]
 target-version = "py311"
@@ -45,3 +65,8 @@ select = ["E4", "E7", "E9", "F"]
 quote-style = "double"
 indent-style = "space"
 line-ending = "auto"
+
+[tool.basedpyright]
+include = ["src", "scripts"]
+pythonVersion = "3.11"
+reportAny = false

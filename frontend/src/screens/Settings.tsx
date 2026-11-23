@@ -1,6 +1,12 @@
-import Button from '../components/Button.jsx'
+import Button from '../components/Button'
+import type { Settings as SettingsData } from '../api'
 
-export default function Settings({ settings, onToggleAutoAccept }) {
+interface SettingsProps {
+  settings: SettingsData
+  onToggleAutoAccept: () => void
+}
+
+export default function Settings({ settings, onToggleAutoAccept }: SettingsProps) {
   return (
     <>
       <div className="header spaced">

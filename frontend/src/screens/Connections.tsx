@@ -1,14 +1,20 @@
-import Button from '../components/Button.jsx'
-import CopyText from '../components/CopyText.jsx'
+import Button from '../components/Button'
+import type { Connection, DeviceKind } from '../api'
+import CopyText from '../components/CopyText'
 import smartphoneIcon from '../assets/icons/smartphone.svg'
 import laptopIcon from '../assets/icons/laptop.svg'
 import desktopIcon from '../assets/icons/monitor-device.svg'
 import onlineDot from '../assets/icons/dot-online.svg'
 import offlineDot from '../assets/icons/dot-offline.svg'
 
-const kindIcons = { phone: smartphoneIcon, laptop: laptopIcon, desktop: desktopIcon }
+const kindIcons: Record<DeviceKind, string> = { phone: smartphoneIcon, laptop: laptopIcon, desktop: desktopIcon }
 
-export default function Connections({ connections, onAddConnection }) {
+interface ConnectionsProps {
+  connections: Connection[]
+  onAddConnection: () => void
+}
+
+export default function Connections({ connections, onAddConnection }: ConnectionsProps) {
   return (
     <>
       <div className="header">
