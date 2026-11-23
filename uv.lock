@@ -542,6 +542,12 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/f2/cf/77d3e19b7fabd03895caca7857ef51e4c409e0ca6b37ee6e9f7daa50b642/proxy_tools-0.1.0.tar.gz", hash = "sha256:ccb3751f529c047e2d8a58440d86b205303cf0fe8146f784d1cbcd94f0a28010", size = 2978, upload-time = "2014-05-05T21:02:24.606Z" }
 
 [[package]]
+name = "pycairo"
+version = "1.29.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/bb/5e/19ab2572981a996ce96b853a189d2dcced40506b67d9555a7568457abcf2/pycairo-1.29.2.tar.gz", hash = "sha256:3e69fff74fe64f5ba2dfa31f67c6bdf26413342574047437d2ac520d35e9a489", size = 666308, upload-time = "2026-10-04T19:11:03.81Z" }
+
+[[package]]
 name = "pycparser"
 version = "3.12"
 source = { registry = "https://pypi.org/simple" }
@@ -549,6 +555,15 @@ sdist = { url = "https://files.pythonhosted.org/packages/cb/27/eeb9f307bf07060f3
 wheels = [
     { url = "https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl", hash = "sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e", size = 62600, upload-time = "2026-10-22T13:40:02.021Z" },
 ]
+
+[[package]]
+name = "pygobject"
+version = "3.58.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pycairo" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/65/1e/d590f82e14db75945b03f6b63e0f19662e0340babd8f574fdb1bb5a015e2/pygobject-3.58.1.tar.gz", hash = "sha256:4c80598ade17fbaa7798e01a25d0bf29ce109740786026a074c5c62bb3e79d23", size = 1408671, upload-time = "2026-10-09T11:29:48.929Z" }
 
 [[package]]
 name = "pylint"
@@ -925,6 +940,7 @@ dependencies = [
     { name = "blake3" },
     { name = "iroh" },
     { name = "keyring" },
+    { name = "pygobject", marker = "sys_platform == 'linux'" },
     { name = "pywebview" },
     { name = "spake2" },
     { name = "sqlcipher3" },
@@ -942,6 +958,7 @@ requires-dist = [
     { name = "blake3", specifier = "==1.0.11" },
     { name = "iroh", specifier = "==1.1.0" },
     { name = "keyring", specifier = "==25.7.0" },
+    { name = "pygobject", marker = "sys_platform == 'linux'", specifier = ">=3.50" },
     { name = "pywebview", specifier = "==6.2.1" },
     { name = "spake2", specifier = "==0.9" },
     { name = "sqlcipher3", specifier = "==0.6.4" },

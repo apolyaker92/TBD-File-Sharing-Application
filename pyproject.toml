@@ -10,6 +10,7 @@ dependencies = [
     "keyring==25.7.0",
     "sqlcipher3==0.6.4",
     "pywebview==6.2.1",
+    "pygobject>=3.50; sys_platform == 'linux'",
 ]
 
 [project.scripts]
