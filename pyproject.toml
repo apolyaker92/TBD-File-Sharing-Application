@@ -2,7 +2,7 @@
 name = "tbd-file-sharing"
 version = "0.1.0"
 description = "Prototype: peer-to-peer, privacy-first file sharing CLI"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "iroh==1.1.0",
     "blake3==1.0.11",
@@ -12,9 +12,37 @@ dependencies = [
     "pywebview==6.2.1",
 ]
 
+[project.scripts]
+start = "tbd_file_sharing.app:main"
+cli = "tbd_file_sharing.main:cli"
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.6",
+    "pylint>=4.1.4",
+    "poethepoet>=0.49.0",
+]
+
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages = ["tbd_file_sharing"]
+
+[tool.poe.tasks]
+format = { cmd = "ruff format .", help = "Format code with ruff" }
+lint = { sequence = ["ruff check .", "pylint --errors-only tbd_file_sharing tests"], default_item_type = "cmd", help = "ruff check + pylint (errors only)" }
+test = { cmd = "python -m unittest discover -s tests", help = "Run unit tests" }
+
+[tool.ruff]
+target-version = "py311"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "auto"

@@ -36,7 +36,7 @@ async def main(ticket):
         await endpoint.close()
 
 
-if __name__ == "__main__":
+def cli():
     parser = argparse.ArgumentParser()
     parser.add_argument("ticket", nargs="?", help="connect to the device that printed this ticket")
     args = parser.parse_args()
@@ -44,3 +44,7 @@ if __name__ == "__main__":
         asyncio.run(main(args.ticket))
     except KeyboardInterrupt:
         pass
+
+
+if __name__ == "__main__":
+    cli()

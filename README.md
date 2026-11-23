@@ -3,7 +3,7 @@
 
 ## Requirements
 
-- [Python](https://www.python.org/downloads/) 3.10 or newer (check with `python3 --version`)
+- [uv](https://docs.astral.sh/uv/getting-started/installation/) (installs Python 3.11+ for you if needed)
 - [Node.js](https://nodejs.org/) 20.19 or newer
 - Git
 
@@ -14,12 +14,10 @@ git clone https://github.com/apolyaker92/TBD-File-Sharing-Application.git
 cd TBD-File-Sharing-Application
 ```
 
-Create a virtual environment and install the Python side:
+Install the required dependencies with uv:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -e .
+uv sync
 ```
 
 Build the interface:
@@ -34,7 +32,7 @@ cd ..
 ## Run
 
 ```bash
-python -m tbd_file_sharing.app
+uv run start
 ```
 
 To connect two devices: on the first, click **Share my ID** and send the ID to the other person. On the second, click **Add connection** and paste it.
@@ -48,13 +46,15 @@ cd frontend && npm run dev
 ```
 
 ```bash
-python -m tbd_file_sharing.app --dev
+uv run start --dev
 ```
 
-## Tests
+## Tests, linting and formatting
 
 ```bash
-python -m unittest discover -s tests
+uv run poe test    # unit tests
+uv run poe lint    # ruff check + pylint
+uv run poe format  # ruff format
 ```
 
 ## Built with
