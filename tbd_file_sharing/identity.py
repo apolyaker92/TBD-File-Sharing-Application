@@ -1,6 +1,6 @@
 import iroh
 import keyring
-SERVICE_NAME = "TBD-File-Sharing-Application"
+SERVICE_NAME = "PunchDrop"
 KEYNAME = "Iroh-Private-Key"
 
 def get_private_key() -> iroh.SecretKey:

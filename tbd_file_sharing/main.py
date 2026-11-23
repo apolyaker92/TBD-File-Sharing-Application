@@ -1,3 +1,46 @@
-from tbd_file_sharing import identity
+import argparse
+import asyncio
 
-key = identity.get_private_key()
+from tbd_file_sharing import identity, network
+
+
+async def wait_for_connections(endpoint):
+    print(f"Ticket: {network.create_ticket(endpoint)}")
+    print("Waiting for connections, press Ctrl+C to stop")
+    while True:
+        conn = await network.accept(endpoint)
+        if conn is None:
+            return
+        print(f"Connected to {conn.remote_id()}")
+        print(f"Path: {await network.wait_for_direct_path(conn)}")
+
+
+async def connect_to(endpoint, ticket):
+    conn = await network.connect(endpoint, ticket)
+    print(f"Connected to {conn.remote_id()}")
+    print(f"Path: {await network.wait_for_direct_path(conn)}")
+    conn.close(0, b"done")
+
+
+# TODO: remove this command-line test once the app covers it, or turn it into send/receive commands.
+async def main(ticket):
+    key = identity.get_private_key()
+    endpoint = await network.bind_endpoint(key)
+    try:
+        print(f"Device ID: {key.public()}")
+        if ticket:
+            await connect_to(endpoint, ticket)
+        else:
+            await wait_for_connections(endpoint)
+    finally:
+        await endpoint.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("ticket", nargs="?", help="connect to the device that printed this ticket")
+    args = parser.parse_args()
+    try:
+        asyncio.run(main(args.ticket))
+    except KeyboardInterrupt:
+        pass

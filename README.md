@@ -1,13 +1,70 @@
-# TBD: File Sharing Application
+# PunchDrop
 
-Peer-to-peer, privacy-first file sharing app with no backend. Everything below is still up for group discussion.
+Peer-to-peer, privacy-first file sharing for desktop. No server of our own: devices connect directly and everything is encrypted in transit.
 
-## Proposed Technologies
+**Status:** prototype. Devices can add each other and connect. Sending files is not built yet.
 
-- [Tauri 2](https://v2.tauri.app/): cross-platform app framework (desktop and mobile)
-- [Iroh](https://www.iroh.computer/): device identity, peer discovery, NAT hole punching, relay fallback
-- [QUIC](https://datatracker.ietf.org/doc/html/rfc9000): encrypted transport used by Iroh
-- [iroh-blobs](https://github.com/n0-computer/iroh-blobs): chunked, resumable file transfer verified with [BLAKE3](https://github.com/BLAKE3-team/BLAKE3)
-- [SPAKE2](https://docs.rs/spake2): secure pairing with a short word code (also shown as a QR code)
-- [keyring](https://docs.rs/keyring): store private keys in the OS keychain
-- [libsodium](https://doc.libsodium.org/) or [age](https://age-encryption.org/): encrypt local user data
+## Requirements
+
+- [Python](https://www.python.org/downloads/) 3.10 or newer (check with `python3 --version`)
+- [Node.js](https://nodejs.org/) 20.19 or newer
+- Git
+
+## Install
+
+```bash
+git clone https://github.com/apolyaker92/TBD-File-Sharing-Application.git
+cd TBD-File-Sharing-Application
+```
+
+Create a virtual environment and install the Python side:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -e .
+```
+
+Build the interface:
+
+```bash
+cd frontend
+npm install
+npm run build
+cd ..
+```
+
+## Run
+
+```bash
+python -m tbd_file_sharing.app
+```
+
+To connect two devices: on the first, click **Share my ID** and send the ID to the other person. On the second, click **Add connection** and paste it.
+
+### Working on the interface
+
+Run the dev server and the app in two terminals, so changes show up without rebuilding:
+
+```bash
+cd frontend && npm run dev
+```
+
+```bash
+python -m tbd_file_sharing.app --dev
+```
+
+## Tests
+
+```bash
+python -m unittest discover -s tests
+```
+
+## Built with
+
+- [Iroh](https://www.iroh.computer/): device identity, direct encrypted connections (QUIC), relay fallback
+- [pywebview](https://pywebview.flowrl.com/) + [React](https://react.dev/): desktop window and interface
+- [keyring](https://pypi.org/project/keyring/): stores each device's private key in the OS keychain
+- Planned: [BLAKE3](https://github.com/BLAKE3-team/BLAKE3) file verification, [SPAKE2](https://pypi.org/project/spake2/) short-code pairing, [SQLCipher](https://www.zetetic.net/sqlcipher/) encrypted storage
+
+Open work is marked with `TODO:` in the code.
