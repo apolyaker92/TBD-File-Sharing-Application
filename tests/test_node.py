@@ -3,7 +3,7 @@ import unittest
 
 import iroh
 
-from tbd_file_sharing.node import Node
+from punchdrop.node import Node
 
 TIMEOUT = 30
 

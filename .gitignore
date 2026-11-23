@@ -4,3 +4,6 @@ __pycache__/
 .DS_Store
 .vscode/
 .venv.nosync/
+
+# Vite build output
+src/punchdrop/web/

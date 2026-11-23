@@ -4,7 +4,7 @@ from unittest import mock
 
 import iroh
 
-from tbd_file_sharing import app
+from punchdrop import gui
 
 
 class FakeNode:
@@ -35,18 +35,18 @@ class TestApi(unittest.TestCase):
     def setUp(self):
         self.key = iroh.SecretKey.generate()
         self.node = FakeNode()
-        self.api = app.Api(self.key, self.node)
+        self.api = gui.Api(self.key, self.node)
         self.other_id = str(iroh.SecretKey.generate().public())
 
     def test_get_device_uses_our_key(self):
         device = self.api.get_device()
         self.assertEqual(device["id"], str(self.key.public()))
-        self.assertEqual(device["short_id"], app.short_id(device["id"]))
+        self.assertEqual(device["short_id"], gui.short_id(device["id"]))
         self.assertEqual(device["status"], "online")
         self.assertFalse(device["name"].endswith(".local"))
 
     def test_short_id_format(self):
-        self.assertEqual(app.short_id("abcdefgh" + "0" * 52 + "wxyz"), "abcdefgh…wxyz")
+        self.assertEqual(gui.short_id("abcdefgh" + "0" * 52 + "wxyz"), "abcdefgh…wxyz")
 
     def test_starts_with_no_connections(self):
         self.assertEqual(self.api.list_connections(), [])
@@ -99,7 +99,7 @@ class TestApi(unittest.TestCase):
 
     def test_save_connection_without_nickname_uses_short_id(self):
         [connection] = self.api.save_connection(self.other_id, "   ")
-        self.assertEqual(connection["name"], app.short_id(self.other_id))
+        self.assertEqual(connection["name"], gui.short_id(self.other_id))
 
     def test_verify_remembers_existing_nickname(self):
         self.api.save_connection(self.other_id, "Cole's laptop")
@@ -117,38 +117,38 @@ class TestApi(unittest.TestCase):
         self.assertFalse(self.api.get_settings()["auto_accept"])
 
     def test_copy_text_sends_value_to_clipboard_command(self):
-        with mock.patch.object(app, "clipboard_command", return_value=["pbcopy"]), \
-                mock.patch.object(app.subprocess, "run") as run:
+        with mock.patch.object(gui, "clipboard_command", return_value=["pbcopy"]), \
+                mock.patch.object(gui.subprocess, "run") as run:
             self.assertTrue(self.api.copy_text(self.other_id))
         run.assert_called_once()
         self.assertEqual(run.call_args.args[0], ["pbcopy"])
         self.assertEqual(run.call_args.kwargs["input"], self.other_id.encode())
 
     def test_copy_text_without_clipboard_tool(self):
-        with mock.patch.object(app, "clipboard_command", return_value=None):
+        with mock.patch.object(gui, "clipboard_command", return_value=None):
             self.assertFalse(self.api.copy_text(self.other_id))
 
     def test_copy_text_reports_failure(self):
-        with mock.patch.object(app, "clipboard_command", return_value=["pbcopy"]), \
-                mock.patch.object(app.subprocess, "run", side_effect=OSError):
+        with mock.patch.object(gui, "clipboard_command", return_value=["pbcopy"]), \
+                mock.patch.object(gui.subprocess, "run", side_effect=OSError):
             self.assertFalse(self.api.copy_text(self.other_id))
 
     def test_events_include_short_id_and_contact_name(self):
         self.api.save_connection(self.other_id, "Cole's laptop")
         self.api._attach_window(object())
         with mock.patch.object(self.api, "_evaluate") as evaluate, \
-                mock.patch.object(app.threading, "Thread", side_effect=lambda target, args, daemon: mock.Mock(start=lambda: target(*args))):
+                mock.patch.object(gui.threading, "Thread", side_effect=lambda target, args, daemon: mock.Mock(start=lambda: target(*args))):
             self.api._emit("peer_connected", {"id": self.other_id, "incoming": True})
         script = evaluate.call_args.args[0]
         detail = json.loads(script[script.index("detail: ") + 8 : script.rindex("}))")].strip())
-        self.assertEqual(detail["short_id"], app.short_id(self.other_id))
+        self.assertEqual(detail["short_id"], gui.short_id(self.other_id))
         self.assertEqual(detail["contact_name"], "Cole's laptop")
         self.assertEqual(detail["name"], "peer_connected")
 
     def test_describe_status(self):
-        self.assertEqual(app.describe_status("direct via 1.2.3.4:5, 1 ms"), "Direct connection")
-        self.assertEqual(app.describe_status("relayed via relay, 40 ms"), "Using relay")
-        self.assertEqual(app.describe_status(None), "Connected")
+        self.assertEqual(gui.describe_status("direct via 1.2.3.4:5, 1 ms"), "Direct connection")
+        self.assertEqual(gui.describe_status("relayed via relay, 40 ms"), "Using relay")
+        self.assertEqual(gui.describe_status(None), "Connected")
 
 
 if __name__ == "__main__":

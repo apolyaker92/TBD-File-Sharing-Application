@@ -3,7 +3,7 @@ import threading
 
 import iroh
 
-from tbd_file_sharing import network
+from punchdrop import network
 
 # TODO: tune the timeout; an unreachable device makes Add connection wait this long.
 CONNECT_TIMEOUT = 20

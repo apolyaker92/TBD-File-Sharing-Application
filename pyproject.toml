@@ -1,5 +1,5 @@
 [project]
-name = "tbd-file-sharing"
+name = "punchdrop"
 version = "0.1.0"
 description = "Prototype: peer-to-peer, privacy-first file sharing CLI"
 requires-python = ">=3.11"
@@ -14,8 +14,8 @@ dependencies = [
 ]
 
 [project.scripts]
-start = "tbd_file_sharing.app:main"
-cli = "tbd_file_sharing.main:cli"
+punchdrop = "punchdrop.gui:main"
+punchdrop-cli = "punchdrop.cli:cli"
 
 [dependency-groups]
 dev = [
@@ -25,16 +25,14 @@ dev = [
 ]
 
 [build-system]
-requires = ["setuptools>=68"]
-build-backend = "setuptools.build_meta"
-
-[tool.setuptools]
-packages = ["tbd_file_sharing"]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
 
 [tool.poe.tasks]
 format = { cmd = "ruff format .", help = "Format code with ruff" }
-lint = { sequence = ["ruff check .", "pylint --errors-only tbd_file_sharing tests"], default_item_type = "cmd", help = "ruff check + pylint (errors only)" }
+lint = { sequence = ["ruff check .", "pylint --errors-only src tests"], default_item_type = "cmd", help = "ruff check + pylint" }
 test = { cmd = "python -m unittest discover -s tests", help = "Run unit tests" }
+build-ui = { cmd = "npm --prefix frontend run build", help = "Build the frontend into src/punchdrop/web" }
 
 [tool.ruff]
 target-version = "py311"

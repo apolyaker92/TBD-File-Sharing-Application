@@ -5,15 +5,15 @@ import shutil
 import socket
 import subprocess
 import threading
-from pathlib import Path
+from importlib import resources
 
 import iroh
 import webview
 
-from tbd_file_sharing import identity
-from tbd_file_sharing.node import Node
+from punchdrop import identity
+from punchdrop.node import Node
 
-FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist" / "index.html"
+FRONTEND_INDEX = resources.files("punchdrop") / "web" / "index.html"
 DEV_SERVER = "http://localhost:5173"
 
 
@@ -156,8 +156,8 @@ def main():
     parser.add_argument("--dev", action="store_true", help="load the Vite dev server instead of the built frontend")
     args = parser.parse_args()
 
-    if not args.dev and not FRONTEND_DIST.exists():
-        raise SystemExit("Frontend not built. Run `npm run build` in frontend/, or start with --dev.")
+    if not args.dev and not FRONTEND_INDEX.is_file():
+        raise SystemExit("Frontend not built. Run `uv run poe build-ui`, or start with --dev.")
 
     key = identity.get_private_key()
     api = None
@@ -165,7 +165,7 @@ def main():
     api = Api(key, node)
     node.start()
 
-    url = DEV_SERVER if args.dev else str(FRONTEND_DIST)
+    url = DEV_SERVER if args.dev else str(FRONTEND_INDEX)
     window = webview.create_window("PunchDrop", url, js_api=api, width=1100, height=720, min_size=(860, 560))
     api._attach_window(window)
     window.events.closed += node.stop

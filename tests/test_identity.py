@@ -3,7 +3,7 @@ from unittest import mock
 
 import iroh
 
-from tbd_file_sharing import identity
+from punchdrop import identity
 
 
 class FakeKeyring:

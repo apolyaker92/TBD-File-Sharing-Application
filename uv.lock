@@ -542,6 +542,45 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/f2/cf/77d3e19b7fabd03895caca7857ef51e4c409e0ca6b37ee6e9f7daa50b642/proxy_tools-0.1.0.tar.gz", hash = "sha256:ccb3751f529c047e2d8a58440d86b205303cf0fe8146f784d1cbcd94f0a28010", size = 2978, upload-time = "2014-05-05T21:02:24.606Z" }
 
 [[package]]
+name = "punchdrop"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "blake3" },
+    { name = "iroh" },
+    { name = "keyring" },
+    { name = "pygobject", marker = "sys_platform == 'linux'" },
+    { name = "pywebview" },
+    { name = "spake2" },
+    { name = "sqlcipher3" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "poethepoet" },
+    { name = "pylint" },
+    { name = "ruff" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "blake3", specifier = "==1.0.11" },
+    { name = "iroh", specifier = "==1.1.0" },
+    { name = "keyring", specifier = "==25.7.0" },
+    { name = "pygobject", marker = "sys_platform == 'linux'", specifier = ">=3.50" },
+    { name = "pywebview", specifier = "==6.2.1" },
+    { name = "spake2", specifier = "==0.9" },
+    { name = "sqlcipher3", specifier = "==0.6.4" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "poethepoet", specifier = ">=0.49.0" },
+    { name = "pylint", specifier = ">=4.1.4" },
+    { name = "ruff", specifier = ">=0.17.6" },
+]
+
+[[package]]
 name = "pycairo"
 version = "1.29.2"
 source = { registry = "https://pypi.org/simple" }
@@ -930,45 +969,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/eb/48/51e50ad496325f57b90fb4a5ae576ef461a0689e4305abbac61c7d7da1d0/sqlcipher3-0.6.4-cp314-cp314t-win32.whl", hash = "sha256:1dff1855bf086c96bc7e2bbd2599d603ae9685bf4578743619ee3e3fd3914b9d", size = 2035961, upload-time = "2026-10-13T17:58:08Z" },
     { url = "https://files.pythonhosted.org/packages/b5/d9/cbadbf778932508c6e51fa9d27faf2c9868b61be52bfa5dc3b8583d9618d/sqlcipher3-0.6.4-cp314-cp314t-win_amd64.whl", hash = "sha256:7581f3d2caed7bee7f29acab4ff5bc2cd3effe9491a424262a2313697bd93599", size = 2627835, upload-time = "2026-10-13T17:58:09.329Z" },
     { url = "https://files.pythonhosted.org/packages/20/1f/fc5430e1b60d1c1dd99682a0b229eb904ac3c50f416cf9625583292627f2/sqlcipher3-0.6.4-cp314-cp314t-win_arm64.whl", hash = "sha256:8c482acfbee2a8816317894de0791c2bcc92a9e54a672926c63ee008b38138bd", size = 2860837, upload-time = "2026-10-13T17:58:10.647Z" },
-]
-
-[[package]]
-name = "tbd-file-sharing"
-version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "blake3" },
-    { name = "iroh" },
-    { name = "keyring" },
-    { name = "pygobject", marker = "sys_platform == 'linux'" },
-    { name = "pywebview" },
-    { name = "spake2" },
-    { name = "sqlcipher3" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "poethepoet" },
-    { name = "pylint" },
-    { name = "ruff" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "blake3", specifier = "==1.0.11" },
-    { name = "iroh", specifier = "==1.1.0" },
-    { name = "keyring", specifier = "==25.7.0" },
-    { name = "pygobject", marker = "sys_platform == 'linux'", specifier = ">=3.50" },
-    { name = "pywebview", specifier = "==6.2.1" },
-    { name = "spake2", specifier = "==0.9" },
-    { name = "sqlcipher3", specifier = "==0.6.4" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "poethepoet", specifier = ">=0.49.0" },
-    { name = "pylint", specifier = ">=4.1.4" },
-    { name = "ruff", specifier = ">=0.17.6" },
 ]
 
 [[package]]

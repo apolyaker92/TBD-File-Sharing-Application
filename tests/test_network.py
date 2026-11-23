@@ -3,7 +3,7 @@ import unittest
 
 import iroh
 
-from tbd_file_sharing import network
+from punchdrop import network
 
 TIMEOUT = 30
 

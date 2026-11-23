@@ -23,16 +23,14 @@ uv sync
 Build the interface:
 
 ```bash
-cd frontend
-npm install
-npm run build
-cd ..
+npm --prefix frontend install
+uv run poe build-ui
 ```
 
 ## Run
 
 ```bash
-uv run start
+uv run punchdrop
 ```
 
 To connect two devices: on the first, click **Share my ID** and send the ID to the other person. On the second, click **Add connection** and paste it.
@@ -46,7 +44,7 @@ cd frontend && npm run dev
 ```
 
 ```bash
-uv run start --dev
+uv run punchdrop --dev
 ```
 
 ## Tests, linting and formatting

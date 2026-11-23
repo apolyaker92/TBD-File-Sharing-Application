@@ -1,7 +1,7 @@
 import argparse
 import asyncio
 
-from tbd_file_sharing import identity, network
+from punchdrop import identity, network
 
 
 async def wait_for_connections(endpoint):
