@@ -1,8 +1,5 @@
-# PunchDrop
 
-Peer-to-peer, privacy-first file sharing for desktop. No server of our own: devices connect directly and everything is encrypted in transit.
-
-**Status:** prototype. Devices can add each other and connect. Sending files is not built yet.
+**Status:** Devices can add each other and connect. Sending files is not built yet.
 
 ## Requirements
 
