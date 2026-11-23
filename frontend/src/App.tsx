@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
-import Sidebar, { type Page } from './components/Sidebar'
-import Connections from './screens/Connections'
-import AddConnectionDialog from './screens/AddConnectionDialog'
-import ShareDialog from './screens/ShareDialog'
-import Transfers from './screens/Transfers'
-import Settings from './screens/Settings'
-import { call, onBackendEvent, type Connection, type Device, type Settings as SettingsData } from './api'
-
-interface Toast {
-    title: string
-    message?: string
-}
+import { UnplugIcon } from 'lucide-react'
+import { call, onBackendEvent, type Connection, type Device, type Settings as SettingsData } from '@/api'
+import AppSidebar, { type Page } from '@/components/Sidebar'
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
+import { Toaster, toast } from '@/components/ui/toast'
+import AddConnectionDialog from '@/screens/AddConnectionDialog'
+import Connections from '@/screens/Connections'
+import Settings from '@/screens/Settings'
+import ShareDialog from '@/screens/ShareDialog'
+import Transfers from '@/screens/Transfers'
 
 export default function App() {
     const [page, setPage] = useState<Page>('connections')
@@ -18,7 +17,6 @@ export default function App() {
     const [connections, setConnections] = useState<Connection[]>([])
     const [settings, setSettings] = useState<SettingsData>({ auto_accept: false, save_dir: 'Downloads' })
     const [dialog, setDialog] = useState<'add' | 'share' | null>(null)
-    const [toast, setToast] = useState<Toast | null>(null)
     const [noBackend, setNoBackend] = useState(false)
 
     const refresh = useCallback(() => {
@@ -36,24 +34,18 @@ export default function App() {
             onBackendEvent((event) => {
                 refresh()
                 if (event.name === 'peer_connected' && event.incoming) {
-                    setToast(
+                    toast.add(
                         event.contact_name
                             ? { title: `${event.contact_name} connected` }
-                            : { title: 'Unknown device connected', message: event.short_id },
+                            : { title: 'Unknown device connected', description: event.short_id },
                     )
                 }
                 if (event.name === 'peer_disconnected' && event.contact_name) {
-                    setToast({ title: `${event.contact_name} went offline` })
+                    toast.add({ title: `${event.contact_name} went offline` })
                 }
             }),
         [refresh],
     )
-
-    useEffect(() => {
-        if (!toast) return
-        const timer = setTimeout(() => setToast(null), 4000)
-        return () => clearTimeout(timer)
-    }, [toast])
 
     async function toggleAutoAccept() {
         setSettings(await call('set_auto_accept', !settings.auto_accept))
@@ -61,23 +53,30 @@ export default function App() {
 
     if (noBackend) {
         return (
-            <div className="no-backend">
-                <p className="title">PunchDrop</p>
-                <p className="body muted">Open this inside the PunchDrop app.</p>
-            </div>
+            <Empty className="h-svh">
+                <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                        <UnplugIcon />
+                    </EmptyMedia>
+                    <EmptyTitle>PunchDrop</EmptyTitle>
+                    <EmptyDescription>Open this inside the PunchDrop app.</EmptyDescription>
+                </EmptyHeader>
+            </Empty>
         )
     }
 
     return (
-        <div className="window">
-            <Sidebar page={page} onNavigate={setPage} device={device} onShare={() => setDialog('share')} />
-            <main className="main">
-                {page === 'connections' && (
-                    <Connections connections={connections} onAddConnection={() => setDialog('add')} />
-                )}
-                {page === 'transfers' && <Transfers />}
-                {page === 'settings' && <Settings settings={settings} onToggleAutoAccept={toggleAutoAccept} />}
-            </main>
+        <Toaster>
+            <SidebarProvider className="h-svh">
+                <AppSidebar page={page} onNavigate={setPage} device={device} onShare={() => setDialog('share')} />
+                <SidebarInset className="overflow-y-auto px-9 py-7">
+                    {page === 'connections' && (
+                        <Connections connections={connections} onAddConnection={() => setDialog('add')} />
+                    )}
+                    {page === 'transfers' && <Transfers />}
+                    {page === 'settings' && <Settings settings={settings} onToggleAutoAccept={toggleAutoAccept} />}
+                </SidebarInset>
+            </SidebarProvider>
             {dialog === 'add' && (
                 <AddConnectionDialog
                     onCancel={() => setDialog(null)}
@@ -89,14 +88,6 @@ export default function App() {
             )}
             {dialog === 'share' && device && <ShareDialog device={device} onClose={() => setDialog(null)} />}
             {/* TODO: incoming transfer request dialog (UI-07) and transfer progress notifications (UI-08). */}
-            {toast && (
-                <div className="toasts">
-                    <div className="toast">
-                        <p className="label">{toast.title}</p>
-                        {toast.message && <p className="mono-small muted">{toast.message}</p>}
-                    </div>
-                </div>
-            )}
-        </div>
+        </Toaster>
     )
 }

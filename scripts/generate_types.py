@@ -70,9 +70,11 @@ def public_methods(cls: type) -> Iterator[Callable[..., object]]:
 
 class Generator:
     names: dict[str, object]
+    indent: str
 
-    def __init__(self, names: dict[str, object]) -> None:
+    def __init__(self, names: dict[str, object], indent: int = 4) -> None:
         self.names = names
+        self.indent = " " * indent
 
     def reference(self, hint: object) -> str:
         for name, value in self.names.items():
@@ -112,7 +114,7 @@ class Generator:
         hints = get_type_hints(typed_dict)
         optional: frozenset[str] = getattr(typed_dict, "__optional_keys__", frozenset())
         fields = "".join(
-            f"  {key}{'?' if key in optional else ''}: {self.reference(hint)}\n"
+            f"{self.indent}{key}{'?' if key in optional else ''}: {self.reference(hint)}\n"
             for key, hint in hints.items()
         )
 
@@ -157,7 +159,7 @@ class Generator:
         )
 
         return (
-            f"  {method.__name__}({arguments}): "
+            f"{self.indent}{method.__name__}({arguments}): "
             f"Promise<{self.reference(hints['return'])}>\n"
         )
 
@@ -175,7 +177,7 @@ def load_api(spec: str) -> tuple[str, type]:
     return name or class_name, cls
 
 
-def generate(type_modules: list[str], apis: list[str]) -> str:
+def generate(type_modules: list[str], apis: list[str], indent: int = 4) -> str:
     names: dict[str, object] = {}
     for module_name in type_modules:
         for name, value in exported_types(import_module(module_name)).items():
@@ -184,7 +186,7 @@ def generate(type_modules: list[str], apis: list[str]) -> str:
 
             names[name] = value
 
-    generator = Generator(names)
+    generator = Generator(names, indent)
     declarations = [generator.declaration(name, value) for name, value in names.items()]
     interfaces = [generator.api(*load_api(spec)) for spec in apis]
 
@@ -213,6 +215,9 @@ def main() -> None:
         "--output", required=True, type=Path, help="TypeScript file to write"
     )
     _ = parser.add_argument(
+        "--indent", type=int, default=4, help="spaces per indentation level"
+    )
+    _ = parser.add_argument(
         "--check",
         action="store_true",
         help="exit with an error if the output file is out of date",
@@ -220,7 +225,7 @@ def main() -> None:
     args = parser.parse_args()
 
     output: Path = args.output
-    generated = generate(args.types, args.api)
+    generated = generate(args.types, args.api, args.indent)
 
     if args.check:
         if not output.is_file() or output.read_text() != generated:

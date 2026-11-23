@@ -1,13 +1,13 @@
-import { useState, type ReactNode } from 'react'
-import { call } from '../api'
+import { useState, type ComponentProps, type ReactNode } from 'react'
+import { call } from '@/api'
+import { Button } from '@/components/ui/button'
 
-interface CopyTextProps {
+type CopyTextProps = Omit<ComponentProps<typeof Button>, 'onClick' | 'children'> & {
     value: string
     children: ReactNode
-    className?: string
 }
 
-export default function CopyText({ value, children, className = '' }: CopyTextProps) {
+export default function CopyText({ value, children, variant = 'ghost', size = 'xs', ...props }: CopyTextProps) {
     const [copied, setCopied] = useState(false)
 
     async function copy() {
@@ -18,8 +18,8 @@ export default function CopyText({ value, children, className = '' }: CopyTextPr
     }
 
     return (
-        <button type="button" className={`copy-text ${className}`} onClick={copy} title={`${value}\nClick to copy`}>
+        <Button variant={variant} size={size} title={`${value}\nClick to copy`} {...props} onClick={copy}>
             {copied ? 'Copied' : children}
-        </button>
+        </Button>
     )
 }

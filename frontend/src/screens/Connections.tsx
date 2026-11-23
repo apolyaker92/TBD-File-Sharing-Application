@@ -1,57 +1,90 @@
-import Button from '../components/Button'
-import type { Connection, DeviceKind } from '../api'
-import CopyText from '../components/CopyText'
-import smartphoneIcon from '../assets/icons/smartphone.svg'
-import laptopIcon from '../assets/icons/laptop.svg'
-import desktopIcon from '../assets/icons/monitor-device.svg'
-import onlineDot from '../assets/icons/dot-online.svg'
-import offlineDot from '../assets/icons/dot-offline.svg'
+import { LaptopIcon, MonitorIcon, PlusIcon, SmartphoneIcon, type LucideIcon } from 'lucide-react'
+import type { Connection, DeviceKind } from '@/api'
+import CopyText from '@/components/CopyText'
+import PageHeader from '@/components/PageHeader'
+import StatusDot from '@/components/StatusDot'
+import { Button } from '@/components/ui/button'
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import {
+    Item,
+    ItemActions,
+    ItemContent,
+    ItemDescription,
+    ItemGroup,
+    ItemMedia,
+    ItemTitle,
+} from '@/components/ui/item'
 
-const kindIcons: Record<DeviceKind, string> = { phone: smartphoneIcon, laptop: laptopIcon, desktop: desktopIcon }
+const kindIcons: Record<DeviceKind, LucideIcon> = {
+    phone: SmartphoneIcon,
+    laptop: LaptopIcon,
+    desktop: MonitorIcon,
+}
 
 interface ConnectionsProps {
-  connections: Connection[]
-  onAddConnection: () => void
+    connections: Connection[]
+    onAddConnection: () => void
 }
 
 export default function Connections({ connections, onAddConnection }: ConnectionsProps) {
-  return (
-    <>
-      <div className="header">
-        <div className="heading">
-          <p className="title">Connections</p>
-          {/* TODO: drag a file onto a device to send it (UI-01b, then the Send file dialog in UI-05). */}
-          <p className="small muted">Trusted devices. Drag a file onto one to send it.</p>
-        </div>
-        <Button icon onClick={onAddConnection}>Add connection</Button>
-      </div>
-      <div className="eyebrow-wrap">
-        <p className="eyebrow">{connections.length} {connections.length === 1 ? 'device' : 'devices'}</p>
-      </div>
-      <div className="list">
-        {connections.length === 0 && (
-          <div className="empty">
-            <p className="caption muted">No trusted devices yet</p>
-          </div>
-        )}
-        {connections.map((c) => (
-          <div className="row" key={c.id}>
-            <img className="icon" src={kindIcons[c.kind] ?? desktopIcon} width="16" height="16" alt="" />
-            <div className="row-info">
-              <div className="name-line">
-                <p className="label">{c.name}</p>
-                <CopyText value={c.id} className="mono-small muted">{c.short_id}</CopyText>
-              </div>
-              <div className="status">
-                <img className="icon" src={c.online ? onlineDot : offlineDot} width="7" height="7" alt="" />
-                <p className="caption muted">{c.online ? 'Online' : 'Offline'} · {c.status}</p>
-              </div>
-            </div>
-            {/* TODO: open Manage connection: rename and delete (UI-04, UI-04b). */}
-            <Button variant="link">Manage</Button>
-          </div>
-        ))}
-      </div>
-    </>
-  )
+    return (
+        <>
+            <PageHeader
+                title="Connections"
+                // TODO: drag a file onto a device to send it (UI-01b, then the Send file dialog in UI-05).
+                description="Trusted devices. Drag a file onto one to send it."
+                action={
+                    <Button onClick={onAddConnection}>
+                        <PlusIcon data-icon="inline-start" />
+                        Add connection
+                    </Button>
+                }
+            />
+            <p className="pb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                {connections.length} {connections.length === 1 ? 'device' : 'devices'}
+            </p>
+            {connections.length === 0 ? (
+                <Empty className="flex-none border">
+                    <EmptyHeader>
+                        <EmptyMedia variant="icon">
+                            <MonitorIcon />
+                        </EmptyMedia>
+                        <EmptyTitle>No trusted devices yet</EmptyTitle>
+                        <EmptyDescription>Add a connection to start sharing files.</EmptyDescription>
+                    </EmptyHeader>
+                </Empty>
+            ) : (
+                <ItemGroup>
+                    {connections.map((connection) => {
+                        const Icon = kindIcons[connection.kind]
+                        return (
+                            <Item key={connection.id} variant="outline">
+                                <ItemMedia variant="icon">
+                                    <Icon />
+                                </ItemMedia>
+                                <ItemContent>
+                                    <ItemTitle>
+                                        {connection.name}
+                                        <CopyText value={connection.id} className="font-mono text-muted-foreground">
+                                            {connection.short_id}
+                                        </CopyText>
+                                    </ItemTitle>
+                                    <ItemDescription className="flex items-center gap-2">
+                                        <StatusDot online={connection.online} />
+                                        {connection.online ? 'Online' : 'Offline'} · {connection.status}
+                                    </ItemDescription>
+                                </ItemContent>
+                                <ItemActions>
+                                    {/* TODO: open Manage connection: rename and delete (UI-04, UI-04b). */}
+                                    <Button variant="outline" size="sm">
+                                        Manage
+                                    </Button>
+                                </ItemActions>
+                            </Item>
+                        )
+                    })}
+                </ItemGroup>
+            )}
+        </>
+    )
 }

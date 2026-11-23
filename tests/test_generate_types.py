@@ -46,7 +46,7 @@ class UntypedApi:
 class GenerateTypesTests(unittest.TestCase):
     def setUp(self) -> None:
         self.generator = generate_types.Generator(
-            {"Color": Color, "Inner": Inner, "Outer": Outer}
+            {"Color": Color, "Inner": Inner, "Outer": Outer}, indent=2
         )
 
     def test_literals(self) -> None:

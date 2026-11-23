@@ -1,21 +1,22 @@
+import { ArrowLeftRightIcon } from 'lucide-react'
+import PageHeader from '@/components/PageHeader'
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+
 export default function Transfers() {
-  return (
-    <>
-      <div className="header">
-        <div className="heading">
-          <p className="title">Transfers</p>
-          <p className="small muted">Files being sent and received.</p>
-        </div>
-      </div>
-      <div className="eyebrow-wrap">
-        {/* TODO: show real transfers: in progress, needs attention and completed, with their buttons (UI-06). */}
-        <p className="eyebrow">In progress</p>
-      </div>
-      <div className="list">
-        <div className="empty">
-          <p className="caption muted">No transfers yet</p>
-        </div>
-      </div>
-    </>
-  )
+    return (
+        <>
+            <PageHeader title="Transfers" description="Files being sent and received." />
+            {/* TODO: show real transfers: in progress, needs attention and completed, with their buttons (UI-06). */}
+            <p className="pb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">In progress</p>
+            <Empty className="flex-none border">
+                <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                        <ArrowLeftRightIcon />
+                    </EmptyMedia>
+                    <EmptyTitle>No transfers yet</EmptyTitle>
+                    <EmptyDescription>Files you send or receive will show up here.</EmptyDescription>
+                </EmptyHeader>
+            </Empty>
+        </>
+    )
 }

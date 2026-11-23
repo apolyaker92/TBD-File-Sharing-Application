@@ -68,7 +68,7 @@ uv run poe gen-types
 ## Built with
 
 - [Iroh](https://www.iroh.computer/): device identity, direct encrypted connections (QUIC), relay fallback
-- [pywebview](https://pywebview.flowrl.com/) + [React](https://react.dev/): desktop window and interface
+- [pywebview](https://pywebview.flowrl.com/) + [React](https://react.dev/) + [shadcn/ui](https://ui.shadcn.com/): desktop window and interface
 - [keyring](https://pypi.org/project/keyring/): stores each device's private key in the OS keychain
 - Planned: [BLAKE3](https://github.com/BLAKE3-team/BLAKE3) file verification, [SPAKE2](https://pypi.org/project/spake2/) short-code pairing, [SQLCipher](https://www.zetetic.net/sqlcipher/) encrypted storage
 

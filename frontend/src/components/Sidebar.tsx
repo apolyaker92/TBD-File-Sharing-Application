@@ -1,71 +1,95 @@
-import Button from './Button'
-import type { Device, NodeStatus } from '../api'
-import CopyText from './CopyText'
-import connectionsActive from '../assets/icons/monitor.svg'
-import connectionsIcon from '../assets/icons/nav-monitor.svg'
-import transfersIcon from '../assets/icons/arrow-left-right.svg'
-import transfersActive from '../assets/icons/nav-transfers-active.svg'
-import settingsIcon from '../assets/icons/sliders-horizontal.svg'
-import settingsActive from '../assets/icons/nav-settings-active.svg'
-import lockIcon from '../assets/icons/lock.svg'
-import onlineDot from '../assets/icons/dot-online.svg'
-import offlineDot from '../assets/icons/dot-offline.svg'
+import { ArrowLeftRightIcon, LockIcon, MonitorIcon, SlidersHorizontalIcon, type LucideIcon } from 'lucide-react'
+import type { Device, NodeStatus } from '@/api'
+import CopyText from '@/components/CopyText'
+import StatusDot from '@/components/StatusDot'
+import ThemeToggle from '@/components/ThemeToggle'
+import { Button } from '@/components/ui/button'
+import {
+    Sidebar,
+    SidebarContent,
+    SidebarFooter,
+    SidebarGroup,
+    SidebarGroupContent,
+    SidebarHeader,
+    SidebarMenu,
+    SidebarMenuButton,
+    SidebarMenuItem,
+} from '@/components/ui/sidebar'
 
 export type Page = 'connections' | 'transfers' | 'settings'
 
-const pages: { id: Page; label: string; icon: string; activeIcon: string }[] = [
-    { id: 'connections', label: 'Connections', icon: connectionsIcon, activeIcon: connectionsActive },
-    { id: 'transfers', label: 'Transfers', icon: transfersIcon, activeIcon: transfersActive },
-    { id: 'settings', label: 'Settings', icon: settingsIcon, activeIcon: settingsActive },
+const pages: { id: Page; label: string; icon: LucideIcon }[] = [
+    { id: 'connections', label: 'Connections', icon: MonitorIcon },
+    { id: 'transfers', label: 'Transfers', icon: ArrowLeftRightIcon },
+    { id: 'settings', label: 'Settings', icon: SlidersHorizontalIcon },
 ]
 
-const statusText: Record<NodeStatus, string> = { starting: 'Starting network…', online: 'Online', error: 'Offline', stopped: 'Offline' }
+const statusText: Record<NodeStatus, string> = {
+    starting: 'Starting network…',
+    online: 'Online',
+    error: 'Offline',
+    stopped: 'Offline',
+}
 
-interface SidebarProps {
+interface AppSidebarProps {
     page: Page
     onNavigate: (page: Page) => void
     device: Device | null
     onShare: () => void
 }
 
-export default function Sidebar({ page, onNavigate, device, onShare }: SidebarProps) {
+export default function AppSidebar({ page, onNavigate, device, onShare }: AppSidebarProps) {
     return (
-        <aside className="sidebar">
-            <div className="brand">
-                {/* TODO: replace with the PunchDrop logo. */}
-                <div className="logo-placeholder caption muted">placeholder</div>
-                <p className="brand-name">PunchDrop</p>
-            </div>
-            <nav className="nav">
-                {pages.map((p) => (
-                    <button
-                        key={p.id}
-                        type="button"
-                        className={`nav-item label ${page === p.id ? 'active' : ''}`}
-                        onClick={() => onNavigate(p.id)}
-                    >
-                        <img className="icon" src={page === p.id ? p.activeIcon : p.icon} width="16" height="16" alt="" />
-                        {p.label}
-                    </button>
-                ))}
-            </nav>
-            <div className="this-device">
-                <p className="label">{device?.name ?? '…'}</p>
-                {device && (
-                    <CopyText value={device.id} className="mono-small muted">{device.short_id}</CopyText>
-                )}
-                <div className="status">
-                    <img className="icon" src={device?.status === 'online' ? onlineDot : offlineDot} width="7" height="7" alt="" />
-                    <p className="caption muted">{device ? statusText[device.status] : '…'}</p>
+        <Sidebar collapsible="none" className="h-svh border-r">
+            <SidebarHeader>
+                <div className="flex items-center gap-2 p-2">
+                    {/* TODO: replace with the PunchDrop logo. */}
+                    <div className="flex size-8 items-center justify-center rounded-md bg-primary text-sm font-semibold text-primary-foreground">
+                        P
+                    </div>
+                    <span className="font-heading text-base font-semibold">PunchDrop</span>
+                    <div className="ml-auto">
+                        <ThemeToggle />
+                    </div>
                 </div>
-                <div className="key-note">
-                    <img className="icon" src={lockIcon} width="12" height="12" alt="" />
-                    <p className="caption muted">Key in system keychain</p>
+            </SidebarHeader>
+            <SidebarContent>
+                <SidebarGroup>
+                    <SidebarGroupContent>
+                        <SidebarMenu>
+                            {pages.map(({ id, label, icon: Icon }) => (
+                                <SidebarMenuItem key={id}>
+                                    <SidebarMenuButton isActive={page === id} onClick={() => onNavigate(id)}>
+                                        <Icon />
+                                        <span>{label}</span>
+                                    </SidebarMenuButton>
+                                </SidebarMenuItem>
+                            ))}
+                        </SidebarMenu>
+                    </SidebarGroupContent>
+                </SidebarGroup>
+            </SidebarContent>
+            <SidebarFooter className="border-t">
+                <div className="flex flex-col items-start gap-1 p-2">
+                    <span className="text-sm font-medium">{device?.name ?? '…'}</span>
+                    {device && (
+                        <CopyText value={device.id} className="-ml-2 font-mono text-muted-foreground">
+                            {device.short_id}
+                        </CopyText>
+                    )}
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <StatusDot online={device?.status === 'online'} />
+                        {device ? statusText[device.status] : '…'}
+                    </div>
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <LockIcon className="size-3" />
+                        Key in system keychain
+                    </div>
+                    <Button variant="link" className="h-auto px-0" onClick={onShare} disabled={!device}>
+                        Share my ID
+                    </Button>
                 </div>
-                <div className="share-link">
-                    <Button variant="link" onClick={onShare} disabled={!device}>Share my ID</Button>
-                </div>
-            </div>
-        </aside>
+            </SidebarFooter>
+        </Sidebar>
     )
 }
