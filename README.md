@@ -48,7 +48,7 @@ uv run punchdrop --dev
 
 ```bash
 uv run poe test    # unit tests
-uv run poe lint    # ruff check + pylint + basedpyright + ensure that the generated types are up to date + frontend tsc + oxlint + prettier
+uv run poe lint    # ruff check + basedpyright + ensure that the generated types are up to date + frontend tsc + oxlint + prettier
 uv run poe format  # ruff format + prettier
 ```
 

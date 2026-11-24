@@ -20,7 +20,6 @@ punchdrop-cli = "punchdrop.cli:cli"
 [dependency-groups]
 dev = [
     "ruff>=0.17.6",
-    "pylint>=4.1.4",
     "poethepoet>=0.49.0",
     "basedpyright>=1.40.2",
 ]
@@ -34,19 +33,19 @@ test = { cmd = "python -m unittest discover -s tests", help = "Run unit tests" }
 gen-types = { cmd = "python scripts/generate_types.py --types punchdrop.models --api punchdrop.gui:Api=BackendApi --output frontend/src/api.generated.ts", help = "Generate frontend/src/api.generated.ts from the Python models" }
 
 [tool.poe.tasks.format]
-help = "Format Python with ruff and the frontend with Prettier"
+help = "Fix imports/syntax and format Python with ruff, format the frontend with Prettier"
 default_item_type = "cmd"
 sequence = [
+    "ruff check --fix .",
     "ruff format .",
     "npm --prefix frontend run format",
 ]
 
 [tool.poe.tasks.lint]
-help = "ruff, pylint, basedpyright, generated types up to date, frontend tsc + oxlint + prettier"
+help = "ruff, basedpyright, generated types up to date, frontend tsc + oxlint + prettier"
 default_item_type = "cmd"
 sequence = [
     "ruff check .",
-    "pylint --errors-only src tests scripts",
     "basedpyright",
     { ref = "gen-types --check" },
     "npm --prefix frontend run typecheck",
@@ -67,7 +66,7 @@ target-version = "py311"
 line-length = 88
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F"]
+select = ["E4", "E7", "E9", "F", "I", "UP"]
 
 [tool.ruff.format]
 quote-style = "double"
