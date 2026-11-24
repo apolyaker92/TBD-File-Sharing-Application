@@ -16,6 +16,7 @@ export default function ThemeToggle() {
         <Button
             variant="ghost"
             size="icon-sm"
+            className="hover:bg-sidebar-accent dark:hover:bg-sidebar-accent"
             onClick={toggle}
             aria-label={`Switch to ${next} mode`}
             title={`Switch to ${next} mode`}

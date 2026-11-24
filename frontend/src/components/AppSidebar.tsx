@@ -48,7 +48,7 @@ export default function AppSidebar({ page, onNavigate, device }: AppSidebarProps
             <SidebarContent>
                 <SidebarGroup>
                     <SidebarGroupContent>
-                        <SidebarMenu>
+                        <SidebarMenu className="gap-2">
                             {pages.map(({ id, label, icon: Icon }) => (
                                 <SidebarMenuItem key={id}>
                                     <SidebarMenuButton isActive={page === id} onClick={() => onNavigate(id)}>
@@ -65,7 +65,10 @@ export default function AppSidebar({ page, onNavigate, device }: AppSidebarProps
                 <div className="flex flex-col items-start gap-1 p-2">
                     <span className="text-sm font-medium">{device?.name ?? '…'}</span>
                     {device && (
-                        <CopyText value={device.id} className="-ml-2 font-mono text-muted-foreground">
+                        <CopyText
+                            value={device.id}
+                            className="-ml-2 font-mono text-muted-foreground hover:bg-sidebar-accent dark:hover:bg-sidebar-accent"
+                        >
                             {device.short_id}
                         </CopyText>
                     )}
