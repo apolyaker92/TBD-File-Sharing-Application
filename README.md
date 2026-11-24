@@ -32,17 +32,15 @@ uv run poe build-ui
 uv run punchdrop
 ```
 
-### Working on the interface
+### Development
 
-Run the dev server and the app in two terminals, so changes show up without rebuilding:
-
-```bash
-cd frontend && npm run dev
-```
+Hot-reloading is setup, all that you need to do is run the following command and changes to the frontend should be reflected in realtime:
 
 ```bash
-uv run punchdrop --dev
+uv run poe dev
 ```
+
+If you already run the dev server yourself (`npm run dev` in `frontend/`), `uv run punchdrop --dev` starts just the app.
 
 ## Tests, linting and formatting
 

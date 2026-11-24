@@ -34,6 +34,13 @@ build-backend = "uv_build"
 test = { cmd = "python -m unittest discover -s tests", help = "Run unit tests" }
 gen-types = { cmd = "python scripts/generate_types.py --types punchdrop.models --api punchdrop.api:Api=BackendApi --output frontend/src/api.generated.ts", help = "Generate frontend/src/api.generated.ts from the Python models" }
 
+[tool.poe.tasks.dev]
+help = "Regenerate the API types, then run the Vite dev server and the app against it (Ctrl+C to stop)"
+sequence = [
+    { ref = "gen-types" },
+    { parallel = ["npm --prefix frontend run dev", "punchdrop --dev"], default_item_type = "cmd" },
+]
+
 [tool.poe.tasks.format]
 help = "Fix imports/syntax and format Python with ruff, format the frontend with Prettier"
 default_item_type = "cmd"
