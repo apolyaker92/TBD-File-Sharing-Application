@@ -7,11 +7,12 @@ import { Toaster } from '@/components/ui/toast'
 import { useBackend } from '@/hooks/use-backend'
 import type { Page } from '@/pages'
 import Connections from '@/screens/Connections'
+import Send from '@/screens/Send'
 import Settings from '@/screens/Settings'
 import Transfers from '@/screens/Transfers'
 
 export default function App() {
-    const [page, setPage] = useState<Page>('connections')
+    const [page, setPage] = useState<Page>('send')
     const { available, device, connections, setConnections, settings, setAutoAccept } = useBackend()
 
     if (!available) {
@@ -33,6 +34,9 @@ export default function App() {
             <SidebarProvider className="h-svh" style={{ '--sidebar-width': '16.25rem' } as CSSProperties}>
                 <AppSidebar page={page} onNavigate={setPage} device={device} />
                 <SidebarInset className="overflow-y-auto px-13 pt-16 pb-12">
+                    {page === 'send' && (
+                        <Send connections={connections} onAddConnection={() => setPage('connections')} />
+                    )}
                     {page === 'connections' && (
                         <Connections connections={connections} onConnectionsChange={setConnections} />
                     )}

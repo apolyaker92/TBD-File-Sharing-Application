@@ -1,5 +1,5 @@
-import { LaptopIcon, MonitorIcon, SmartphoneIcon, type LucideIcon } from 'lucide-react'
-import type { Connection, DeviceKind } from '@/api'
+import { MonitorIcon } from 'lucide-react'
+import type { Connection } from '@/api'
 import CopyText from '@/components/CopyText'
 import PageHeader from '@/components/PageHeader'
 import SectionLabel from '@/components/SectionLabel'
@@ -8,12 +8,7 @@ import AddConnectionDialog from '@/components/AddConnectionDialog'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item'
-
-const kindIcons: Record<DeviceKind, LucideIcon> = {
-    phone: SmartphoneIcon,
-    laptop: LaptopIcon,
-    desktop: MonitorIcon,
-}
+import { kindIcons } from '@/lib/devices'
 
 interface ConnectionsProps {
     connections: Connection[]
