@@ -1,54 +1,20 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { UnplugIcon } from 'lucide-react'
-import { call, onBackendEvent, type Connection, type Device, type Settings as SettingsData } from '@/api'
-import AppSidebar, { type Page } from '@/components/Sidebar'
+import AppSidebar from '@/components/AppSidebar'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
-import { Toaster, toast } from '@/components/ui/toast'
+import { Toaster } from '@/components/ui/toast'
+import { useBackend } from '@/hooks/use-backend'
+import type { Page } from '@/pages'
 import Connections from '@/screens/Connections'
 import Settings from '@/screens/Settings'
 import Transfers from '@/screens/Transfers'
 
 export default function App() {
     const [page, setPage] = useState<Page>('connections')
-    const [device, setDevice] = useState<Device | null>(null)
-    const [connections, setConnections] = useState<Connection[]>([])
-    const [settings, setSettings] = useState<SettingsData>({ auto_accept: false, save_dir: 'Downloads' })
-    const [noBackend, setNoBackend] = useState(false)
+    const { available, device, connections, setConnections, settings, setAutoAccept } = useBackend()
 
-    const refresh = useCallback(() => {
-        call('get_device').then(setDevice, () => setNoBackend(true))
-        call('list_connections').then(setConnections, () => setNoBackend(true))
-    }, [])
-
-    useEffect(() => {
-        refresh()
-        call('get_settings').then(setSettings, () => setNoBackend(true))
-    }, [refresh])
-
-    useEffect(
-        () =>
-            onBackendEvent((event) => {
-                refresh()
-                if (event.name === 'peer_connected' && event.incoming) {
-                    toast.add(
-                        event.contact_name
-                            ? { title: `${event.contact_name} connected` }
-                            : { title: 'Unknown device connected', description: event.short_id },
-                    )
-                }
-                if (event.name === 'peer_disconnected' && event.contact_name) {
-                    toast.add({ title: `${event.contact_name} went offline` })
-                }
-            }),
-        [refresh],
-    )
-
-    async function toggleAutoAccept() {
-        setSettings(await call('set_auto_accept', !settings.auto_accept))
-    }
-
-    if (noBackend) {
+    if (!available) {
         return (
             <Empty className="h-svh">
                 <EmptyHeader>
@@ -71,7 +37,9 @@ export default function App() {
                         <Connections connections={connections} onConnectionsChange={setConnections} />
                     )}
                     {page === 'transfers' && <Transfers />}
-                    {page === 'settings' && <Settings settings={settings} onToggleAutoAccept={toggleAutoAccept} />}
+                    {page === 'settings' && settings && (
+                        <Settings settings={settings} onAutoAcceptChange={setAutoAccept} />
+                    )}
                 </SidebarInset>
             </SidebarProvider>
             {/* TODO: incoming transfer request dialog (UI-07) and transfer progress notifications (UI-08). */}

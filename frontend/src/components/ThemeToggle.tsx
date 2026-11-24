@@ -13,7 +13,13 @@ export default function ThemeToggle() {
     }
 
     return (
-        <Button variant="ghost" size="icon-sm" onClick={toggle} aria-label={`Switch to ${next} mode`} title={`Switch to ${next} mode`}>
+        <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={toggle}
+            aria-label={`Switch to ${next} mode`}
+            title={`Switch to ${next} mode`}
+        >
             {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
         </Button>
     )

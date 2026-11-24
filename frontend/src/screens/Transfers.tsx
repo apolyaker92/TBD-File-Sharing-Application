@@ -1,5 +1,6 @@
 import { ArrowLeftRightIcon } from 'lucide-react'
 import PageHeader from '@/components/PageHeader'
+import SectionLabel from '@/components/SectionLabel'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 
 export default function Transfers() {
@@ -7,7 +8,7 @@ export default function Transfers() {
         <>
             <PageHeader title="Transfers" description="Files being sent and received." />
             {/* TODO: show real transfers: in progress, needs attention and completed, with their buttons (UI-06). */}
-            <p className="pb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">In progress</p>
+            <SectionLabel>In progress</SectionLabel>
             <Empty className="flex-none border">
                 <EmptyHeader>
                     <EmptyMedia variant="icon">

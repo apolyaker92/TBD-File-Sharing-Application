@@ -1,22 +1,15 @@
 import type { Settings as SettingsData } from '@/api'
 import PageHeader from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
-import {
-    Item,
-    ItemActions,
-    ItemContent,
-    ItemDescription,
-    ItemGroup,
-    ItemTitle,
-} from '@/components/ui/item'
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/components/ui/item'
 import { Switch } from '@/components/ui/switch'
 
 interface SettingsProps {
     settings: SettingsData
-    onToggleAutoAccept: () => void
+    onAutoAcceptChange: (enabled: boolean) => void
 }
 
-export default function Settings({ settings, onToggleAutoAccept }: SettingsProps) {
+export default function Settings({ settings, onAutoAcceptChange }: SettingsProps) {
     return (
         <>
             <PageHeader title="Settings" description="Control how PunchDrop handles incoming files." />
@@ -31,7 +24,7 @@ export default function Settings({ settings, onToggleAutoAccept }: SettingsProps
                     <ItemActions>
                         <Switch
                             checked={settings.auto_accept}
-                            onCheckedChange={onToggleAutoAccept}
+                            onCheckedChange={(checked) => onAutoAcceptChange(checked)}
                             aria-label="Automatically accept transfers"
                         />
                     </ItemActions>

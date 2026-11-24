@@ -132,8 +132,7 @@ function AddConnectionForm({ busy, setBusy, onSaved }: AddConnectionFormProps) {
             <DialogHeader>
                 <DialogTitle>Add connection</DialogTitle>
                 <DialogDescription>
-                    Enter the public-key ID of the other device. Both devices must be online and running
-                    PunchDrop.
+                    Enter the public-key ID of the other device. Both devices must be online and running PunchDrop.
                 </DialogDescription>
             </DialogHeader>
             <Field data-invalid={error ? true : undefined}>

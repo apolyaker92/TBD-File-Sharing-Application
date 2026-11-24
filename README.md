@@ -1,5 +1,4 @@
-
-**Status:** Devices can add each other and connect. Sending files is not built yet.
+# PunchDrop
 
 ## Requirements
 
@@ -33,8 +32,6 @@ uv run poe build-ui
 uv run punchdrop
 ```
 
-To connect two devices: on the first, click **Share my ID** and send the ID to the other person. On the second, click **Add connection** and paste it.
-
 ### Working on the interface
 
 Run the dev server and the app in two terminals, so changes show up without rebuilding:
@@ -51,8 +48,8 @@ uv run punchdrop --dev
 
 ```bash
 uv run poe test    # unit tests
-uv run poe lint    # ruff check + pylint + basedpyright + ensure that the generated types are up to date + frontend tsc + oxlint
-uv run poe format  # ruff format
+uv run poe lint    # ruff check + pylint + basedpyright + ensure that the generated types are up to date + frontend tsc + oxlint + prettier
+uv run poe format  # ruff format + prettier
 ```
 
 ### Type-gen 

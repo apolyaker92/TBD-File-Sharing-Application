@@ -30,12 +30,19 @@ requires = ["uv_build>=0.13,<0.14"]
 build-backend = "uv_build"
 
 [tool.poe.tasks]
-format = { cmd = "ruff format .", help = "Format code with ruff" }
 test = { cmd = "python -m unittest discover -s tests", help = "Run unit tests" }
 gen-types = { cmd = "python scripts/generate_types.py --types punchdrop.models --api punchdrop.gui:Api=BackendApi --output frontend/src/api.generated.ts", help = "Generate frontend/src/api.generated.ts from the Python models" }
 
+[tool.poe.tasks.format]
+help = "Format Python with ruff and the frontend with Prettier"
+default_item_type = "cmd"
+sequence = [
+    "ruff format .",
+    "npm --prefix frontend run format",
+]
+
 [tool.poe.tasks.lint]
-help = "ruff, pylint, basedpyright, generated types up to date, frontend tsc + oxlint"
+help = "ruff, pylint, basedpyright, generated types up to date, frontend tsc + oxlint + prettier"
 default_item_type = "cmd"
 sequence = [
     "ruff check .",
@@ -44,6 +51,7 @@ sequence = [
     { ref = "gen-types --check" },
     "npm --prefix frontend run typecheck",
     "npm --prefix frontend run lint",
+    "npm --prefix frontend run format:check",
 ]
 
 [tool.poe.tasks.build-ui]

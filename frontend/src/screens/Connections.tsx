@@ -2,19 +2,12 @@ import { LaptopIcon, MonitorIcon, SmartphoneIcon, type LucideIcon } from 'lucide
 import type { Connection, DeviceKind } from '@/api'
 import CopyText from '@/components/CopyText'
 import PageHeader from '@/components/PageHeader'
+import SectionLabel from '@/components/SectionLabel'
 import StatusDot from '@/components/StatusDot'
 import AddConnectionDialog from '@/components/AddConnectionDialog'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
-import {
-    Item,
-    ItemActions,
-    ItemContent,
-    ItemDescription,
-    ItemGroup,
-    ItemMedia,
-    ItemTitle,
-} from '@/components/ui/item'
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item'
 
 const kindIcons: Record<DeviceKind, LucideIcon> = {
     phone: SmartphoneIcon,
@@ -36,9 +29,9 @@ export default function Connections({ connections, onConnectionsChange }: Connec
                 description="Trusted devices. Drag a file onto one to send it."
                 action={<AddConnectionDialog onSaved={onConnectionsChange} />}
             />
-            <p className="pb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            <SectionLabel>
                 {connections.length} {connections.length === 1 ? 'device' : 'devices'}
-            </p>
+            </SectionLabel>
             {connections.length === 0 ? (
                 <Empty className="flex-none border">
                     <EmptyHeader>

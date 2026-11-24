@@ -1,4 +1,4 @@
-import { ArrowLeftRightIcon, LockIcon, MonitorIcon, SlidersHorizontalIcon, type LucideIcon } from 'lucide-react'
+import { LockIcon } from 'lucide-react'
 import type { Device, NodeStatus } from '@/api'
 import CopyText from '@/components/CopyText'
 import StatusDot from '@/components/StatusDot'
@@ -15,14 +15,7 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar'
-
-export type Page = 'connections' | 'transfers' | 'settings'
-
-const pages: { id: Page; label: string; icon: LucideIcon }[] = [
-    { id: 'connections', label: 'Connections', icon: MonitorIcon },
-    { id: 'transfers', label: 'Transfers', icon: ArrowLeftRightIcon },
-    { id: 'settings', label: 'Settings', icon: SlidersHorizontalIcon },
-]
+import { pages, type Page } from '@/pages'
 
 const statusText: Record<NodeStatus, string> = {
     starting: 'Starting network…',

@@ -1,0 +1,19 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.md]
+trim_trailing_whitespace = false
+
+# Vendored from shadcn, which uses 2-space indentation.
+[frontend/src/components/ui/**]
+indent_size = 2
+
+[frontend/src/hooks/use-mobile.ts]
+indent_size = 2
