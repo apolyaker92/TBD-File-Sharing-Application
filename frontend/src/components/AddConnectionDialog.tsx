@@ -33,7 +33,7 @@ export default function AddConnectionDialog({ onSaved }: AddConnectionDialogProp
 
     return (
         <Dialog open={open} onOpenChange={(next) => (next || !busy) && setOpen(next)}>
-            <DialogTrigger render={<Button />}>
+            <DialogTrigger render={<Button size="lg" className="gap-2 px-4 has-data-[icon=inline-start]:pl-4" />}>
                 <PlusIcon data-icon="inline-start" />
                 Add connection
             </DialogTrigger>
@@ -92,7 +92,7 @@ function AddConnectionForm({ busy, setBusy, onSaved }: AddConnectionFormProps) {
                 <DialogTitle>Connection verified</DialogTitle>
                 <DialogDescription>
                     <Badge variant="secondary">
-                        <CheckIcon data-icon="inline-start" />
+                        <CheckIcon data-icon="inline-start" className="text-brand" />
                         Identity verified · {verified.status}
                     </Badge>
                 </DialogDescription>

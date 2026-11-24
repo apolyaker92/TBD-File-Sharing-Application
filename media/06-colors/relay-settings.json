@@ -1,0 +1,12 @@
+{
+  "mark": "Relay (custom)",
+  "thickness": 10,
+  "length": 108,
+  "headSize": 36,
+  "headAngle": 30,
+  "gap": 16,
+  "offset": -4,
+  "shaft": "100%",
+  "corners": "soft",
+  "heads": "solid"
+}

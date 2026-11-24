@@ -1,5 +1,7 @@
 import { LockIcon } from 'lucide-react'
 import type { Device, NodeStatus } from '@/api'
+import logoDark from '@/assets/punchdrop-horizontal-dark.svg'
+import logoLight from '@/assets/punchdrop-horizontal-light.svg'
 import CopyText from '@/components/CopyText'
 import StatusDot from '@/components/StatusDot'
 import ThemeToggle from '@/components/ThemeToggle'
@@ -33,25 +35,26 @@ interface AppSidebarProps {
 export default function AppSidebar({ page, onNavigate, device }: AppSidebarProps) {
     return (
         <Sidebar collapsible="none" className="h-svh border-r">
-            <SidebarHeader>
-                <div className="flex items-center gap-2 p-2">
-                    {/* TODO: replace with the PunchDrop logo. */}
-                    <div className="flex size-8 items-center justify-center rounded-md bg-primary text-sm font-semibold text-primary-foreground">
-                        P
-                    </div>
-                    <span className="font-heading text-base font-semibold">PunchDrop</span>
+            <SidebarHeader className="px-4 pt-7 pb-0">
+                <div className="flex items-center gap-2 pl-3">
+                    <img src={logoLight} alt="PunchDrop" className="h-6.5 w-auto dark:hidden" />
+                    <img src={logoDark} alt="PunchDrop" className="hidden h-6.5 w-auto dark:block" />
                     <div className="ml-auto">
                         <ThemeToggle />
                     </div>
                 </div>
             </SidebarHeader>
             <SidebarContent>
-                <SidebarGroup>
+                <SidebarGroup className="px-4 pt-9">
                     <SidebarGroupContent>
-                        <SidebarMenu className="gap-2">
+                        <SidebarMenu className="gap-1.5">
                             {pages.map(({ id, label, icon: Icon }) => (
                                 <SidebarMenuItem key={id}>
-                                    <SidebarMenuButton isActive={page === id} onClick={() => onNavigate(id)}>
+                                    <SidebarMenuButton
+                                        isActive={page === id}
+                                        onClick={() => onNavigate(id)}
+                                        className="h-9.5 gap-3 px-3.5 [&_svg]:size-4.5"
+                                    >
                                         <Icon />
                                         <span>{label}</span>
                                     </SidebarMenuButton>
@@ -61,8 +64,8 @@ export default function AppSidebar({ page, onNavigate, device }: AppSidebarProps
                     </SidebarGroupContent>
                 </SidebarGroup>
             </SidebarContent>
-            <SidebarFooter className="border-t">
-                <div className="flex flex-col items-start gap-1 p-2">
+            <SidebarFooter className="border-t p-4">
+                <div className="flex flex-col items-start gap-1 px-3.5">
                     <span className="text-sm font-medium">{device?.name ?? '…'}</span>
                     {device && (
                         <CopyText

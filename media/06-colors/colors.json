@@ -1,0 +1,32 @@
+{
+  "background": "#FAFAFA",
+  "main": "#0A0A0A",
+  "accent": "#2B7FFF",
+  "dark": {
+    "background": "#0A0A0A",
+    "main": "#FAFAFA",
+    "accent": "#2B7FFF"
+  },
+  "ui": {
+    "light": {
+      "bg": "#FAFAFA",
+      "card": "#FFFFFF",
+      "line": "#E5E5E5",
+      "ink": "#0A0A0A",
+      "sub": "#737373",
+      "muted": "#F4F4F5",
+      "accent": "#2B7FFF",
+      "markMain": "#0A0A0A"
+    },
+    "dark": {
+      "bg": "#0A0A0A",
+      "card": "#171717",
+      "line": "#262626",
+      "ink": "#FAFAFA",
+      "sub": "#A1A1A1",
+      "muted": "#262626",
+      "accent": "#2B7FFF",
+      "markMain": "#FAFAFA"
+    }
+  }
+}

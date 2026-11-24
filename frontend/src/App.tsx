@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { UnplugIcon } from 'lucide-react'
 import AppSidebar from '@/components/AppSidebar'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
@@ -30,9 +30,9 @@ export default function App() {
 
     return (
         <Toaster>
-            <SidebarProvider className="h-svh">
+            <SidebarProvider className="h-svh" style={{ '--sidebar-width': '16.25rem' } as CSSProperties}>
                 <AppSidebar page={page} onNavigate={setPage} device={device} />
-                <SidebarInset className="overflow-y-auto px-9 py-7">
+                <SidebarInset className="overflow-y-auto px-13 pt-16 pb-12">
                     {page === 'connections' && (
                         <Connections connections={connections} onConnectionsChange={setConnections} />
                     )}

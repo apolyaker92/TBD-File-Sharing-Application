@@ -33,7 +33,7 @@ export default function Connections({ connections, onConnectionsChange }: Connec
                 {connections.length} {connections.length === 1 ? 'device' : 'devices'}
             </SectionLabel>
             {connections.length === 0 ? (
-                <Empty className="flex-none border">
+                <Empty className="flex-none rounded-xl border">
                     <EmptyHeader>
                         <EmptyMedia variant="icon">
                             <MonitorIcon />
@@ -43,11 +43,11 @@ export default function Connections({ connections, onConnectionsChange }: Connec
                     </EmptyHeader>
                 </Empty>
             ) : (
-                <ItemGroup>
+                <ItemGroup className="gap-6">
                     {connections.map((connection) => {
                         const Icon = kindIcons[connection.kind]
                         return (
-                            <Item key={connection.id} variant="outline">
+                            <Item key={connection.id} variant="outline" className="rounded-xl p-6">
                                 <ItemMedia variant="icon">
                                     <Icon />
                                 </ItemMedia>

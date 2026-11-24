@@ -9,7 +9,7 @@ export default function Transfers() {
             <PageHeader title="Transfers" description="Files being sent and received." />
             {/* TODO: show real transfers: in progress, needs attention and completed, with their buttons (UI-06). */}
             <SectionLabel>In progress</SectionLabel>
-            <Empty className="flex-none border">
+            <Empty className="flex-none rounded-xl border">
                 <EmptyHeader>
                     <EmptyMedia variant="icon">
                         <ArrowLeftRightIcon />

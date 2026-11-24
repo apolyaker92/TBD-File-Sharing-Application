@@ -1,0 +1,8 @@
+:root{
+  --pd-background:#FAFAFA;
+  --pd-main:#0A0A0A;
+  --pd-accent:#2B7FFF;
+  /* dark theme */
+  --pd-dark-background:#0A0A0A;
+  --pd-dark-main:#FAFAFA;
+}

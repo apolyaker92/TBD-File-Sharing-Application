@@ -13,8 +13,8 @@ export default function Settings({ settings, onAutoAcceptChange }: SettingsProps
     return (
         <>
             <PageHeader title="Settings" description="Control how PunchDrop handles incoming files." />
-            <ItemGroup>
-                <Item variant="outline">
+            <ItemGroup className="gap-6">
+                <Item variant="outline" className="rounded-xl p-6">
                     <ItemContent>
                         <ItemTitle>Automatically accept transfers from trusted devices</ItemTitle>
                         <ItemDescription>
@@ -29,7 +29,7 @@ export default function Settings({ settings, onAutoAcceptChange }: SettingsProps
                         />
                     </ItemActions>
                 </Item>
-                <Item variant="outline">
+                <Item variant="outline" className="rounded-xl p-6">
                     <ItemContent>
                         <ItemTitle>Save received files to</ItemTitle>
                         <ItemDescription className="font-mono">{settings.save_dir}</ItemDescription>
