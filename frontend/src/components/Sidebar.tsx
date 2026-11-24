@@ -3,7 +3,7 @@ import type { Device, NodeStatus } from '@/api'
 import CopyText from '@/components/CopyText'
 import StatusDot from '@/components/StatusDot'
 import ThemeToggle from '@/components/ThemeToggle'
-import { Button } from '@/components/ui/button'
+import ShareDialog from '@/components/ShareDialog'
 import {
     Sidebar,
     SidebarContent,
@@ -35,10 +35,9 @@ interface AppSidebarProps {
     page: Page
     onNavigate: (page: Page) => void
     device: Device | null
-    onShare: () => void
 }
 
-export default function AppSidebar({ page, onNavigate, device, onShare }: AppSidebarProps) {
+export default function AppSidebar({ page, onNavigate, device }: AppSidebarProps) {
     return (
         <Sidebar collapsible="none" className="h-svh border-r">
             <SidebarHeader>
@@ -85,9 +84,7 @@ export default function AppSidebar({ page, onNavigate, device, onShare }: AppSid
                         <LockIcon className="size-3" />
                         Key in system keychain
                     </div>
-                    <Button variant="link" className="h-auto px-0" onClick={onShare} disabled={!device}>
-                        Share my ID
-                    </Button>
+                    <ShareDialog device={device} />
                 </div>
             </SidebarFooter>
         </Sidebar>

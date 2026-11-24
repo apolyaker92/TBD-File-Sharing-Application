@@ -2,7 +2,15 @@ import { useRef } from 'react'
 import type { Device } from '@/api'
 import CopyText from '@/components/CopyText'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 
@@ -20,28 +28,30 @@ function CopyField({ id, label, value }: { id: string; label: string; value: str
     )
 }
 
-interface ShareDialogProps {
-    device: Device
-    onClose: () => void
-}
-
-export default function ShareDialog({ device, onClose }: ShareDialogProps) {
+export default function ShareDialog({ device }: { device: Device | null }) {
     const doneRef = useRef<HTMLButtonElement>(null)
 
     return (
-        <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <Dialog>
+            <DialogTrigger render={<Button variant="link" className="h-auto px-0" />} disabled={!device}>
+                Share my ID
+            </DialogTrigger>
             <DialogContent className="sm:max-w-md" initialFocus={doneRef}>
                 <DialogHeader>
                     <DialogTitle>Share my ID</DialogTitle>
                 </DialogHeader>
-                <FieldGroup>
-                    <CopyField id="share-id" label="Public-key ID" value={device.id} />
-                    {device.ticket && <CopyField id="share-ticket" label="Connection ticket" value={device.ticket} />}
-                </FieldGroup>
+                {device && (
+                    <FieldGroup>
+                        <CopyField id="share-id" label="Public-key ID" value={device.id} />
+                        {device.ticket && (
+                            <CopyField id="share-ticket" label="Connection ticket" value={device.ticket} />
+                        )}
+                    </FieldGroup>
+                )}
                 <DialogFooter>
-                    <Button ref={doneRef} onClick={onClose}>
+                    <DialogClose ref={doneRef} render={<Button />}>
                         Done
-                    </Button>
+                    </DialogClose>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

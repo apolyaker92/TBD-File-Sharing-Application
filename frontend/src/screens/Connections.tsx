@@ -1,8 +1,9 @@
-import { LaptopIcon, MonitorIcon, PlusIcon, SmartphoneIcon, type LucideIcon } from 'lucide-react'
+import { LaptopIcon, MonitorIcon, SmartphoneIcon, type LucideIcon } from 'lucide-react'
 import type { Connection, DeviceKind } from '@/api'
 import CopyText from '@/components/CopyText'
 import PageHeader from '@/components/PageHeader'
 import StatusDot from '@/components/StatusDot'
+import AddConnectionDialog from '@/components/AddConnectionDialog'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import {
@@ -23,22 +24,17 @@ const kindIcons: Record<DeviceKind, LucideIcon> = {
 
 interface ConnectionsProps {
     connections: Connection[]
-    onAddConnection: () => void
+    onConnectionsChange: (connections: Connection[]) => void
 }
 
-export default function Connections({ connections, onAddConnection }: ConnectionsProps) {
+export default function Connections({ connections, onConnectionsChange }: ConnectionsProps) {
     return (
         <>
             <PageHeader
                 title="Connections"
                 // TODO: drag a file onto a device to send it (UI-01b, then the Send file dialog in UI-05).
                 description="Trusted devices. Drag a file onto one to send it."
-                action={
-                    <Button onClick={onAddConnection}>
-                        <PlusIcon data-icon="inline-start" />
-                        Add connection
-                    </Button>
-                }
+                action={<AddConnectionDialog onSaved={onConnectionsChange} />}
             />
             <p className="pb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
                 {connections.length} {connections.length === 1 ? 'device' : 'devices'}
