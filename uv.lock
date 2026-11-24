@@ -481,6 +481,7 @@ dependencies = [
     { name = "iroh" },
     { name = "keyring" },
     { name = "pygobject", marker = "sys_platform == 'linux'" },
+    { name = "pyperclip" },
     { name = "pywebview" },
     { name = "spake2" },
     { name = "sqlcipher3" },
@@ -491,6 +492,7 @@ dev = [
     { name = "basedpyright" },
     { name = "poethepoet" },
     { name = "ruff" },
+    { name = "types-pyperclip" },
 ]
 
 [package.metadata]
@@ -499,6 +501,7 @@ requires-dist = [
     { name = "iroh", specifier = "==1.1.0" },
     { name = "keyring", specifier = "==25.7.0" },
     { name = "pygobject", marker = "sys_platform == 'linux'", specifier = ">=3.50" },
+    { name = "pyperclip", specifier = "==1.11.0" },
     { name = "pywebview", specifier = "==6.2.1" },
     { name = "spake2", specifier = "==0.9" },
     { name = "sqlcipher3", specifier = "==0.6.4" },
@@ -509,6 +512,7 @@ dev = [
     { name = "basedpyright", specifier = ">=1.40.2" },
     { name = "poethepoet", specifier = ">=0.49.0" },
     { name = "ruff", specifier = ">=0.17.6" },
+    { name = "types-pyperclip", specifier = ">=1.11.0.20260508" },
 ]
 
 [[package]]
@@ -641,6 +645,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/79/1f/b5c8294d0d08e6ffe665edb6a0d1cb5ff360e826b06727592400dd3f3847/pyobjc_framework_webkit-13.0-cp314-cp314t-macosx_10_15_universal2.whl", hash = "sha256:98f4342f072dc5adce93802953c1876c9d772d6aa6b8122750a332a3ca28f606", size = 51753, upload-time = "2026-10-30T10:45:35.023Z" },
     { url = "https://files.pythonhosted.org/packages/5d/a2/12748c720f932355e8b07483c2da9b98e39b075ca992de3390064522c980/pyobjc_framework_webkit-13.0-cp315-cp315-macosx_10_15_universal2.whl", hash = "sha256:1ca998217551140bd82b8bbfc09860e975a2d8dc649eb397ee8a6d3a74cfc058", size = 51288, upload-time = "2026-10-30T10:45:35.898Z" },
     { url = "https://files.pythonhosted.org/packages/54/d9/57d5055a9f76583cd699f13b621bcebf4cf13da3ad4ef8e7b76fbfb19503/pyobjc_framework_webkit-13.0-cp315-cp315t-macosx_10_15_universal2.whl", hash = "sha256:a6e6685f2684ff0c1cb09e8fe26f94fc58d2ed146102a3513828a421a04bb57b", size = 51757, upload-time = "2026-10-30T10:45:36.797Z" },
+]
+
+[[package]]
+name = "pyperclip"
+version = "1.11.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/e8/52/d87eba7cb129b81563019d1679026e7a112ef76855d6159d24754dbd2a51/pyperclip-1.11.0.tar.gz", hash = "sha256:244035963e4428530d9e3a6101a1ef97209c6825edab1567beac148ccc1db1b6", size = 12185, upload-time = "2025-09-26T14:40:37.245Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/df/80/fc9d01d5ed37ba4c42ca2b55b4339ae6e200b456be3a1aaddf4a9fa99b8c/pyperclip-1.11.0-py3-none-any.whl", hash = "sha256:299403e9ff44581cb9ba2ffeed69c7aa96a008622ad0c46cb575ca75b5b84273", size = 11063, upload-time = "2025-09-26T14:40:36.069Z" },
 ]
 
 [[package]]
@@ -882,6 +895,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/eb/48/51e50ad496325f57b90fb4a5ae576ef461a0689e4305abbac61c7d7da1d0/sqlcipher3-0.6.4-cp314-cp314t-win32.whl", hash = "sha256:1dff1855bf086c96bc7e2bbd2599d603ae9685bf4578743619ee3e3fd3914b9d", size = 2035961, upload-time = "2026-10-13T17:58:08Z" },
     { url = "https://files.pythonhosted.org/packages/b5/d9/cbadbf778932508c6e51fa9d27faf2c9868b61be52bfa5dc3b8583d9618d/sqlcipher3-0.6.4-cp314-cp314t-win_amd64.whl", hash = "sha256:7581f3d2caed7bee7f29acab4ff5bc2cd3effe9491a424262a2313697bd93599", size = 2627835, upload-time = "2026-10-13T17:58:09.329Z" },
     { url = "https://files.pythonhosted.org/packages/20/1f/fc5430e1b60d1c1dd99682a0b229eb904ac3c50f416cf9625583292627f2/sqlcipher3-0.6.4-cp314-cp314t-win_arm64.whl", hash = "sha256:8c482acfbee2a8816317894de0791c2bcc92a9e54a672926c63ee008b38138bd", size = 2860837, upload-time = "2026-10-13T17:58:10.647Z" },
+]
+
+[[package]]
+name = "types-pyperclip"
+version = "1.11.0.20260508"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/7a/ab/189f37a135df54686543ab99e8e1e6f8892efedc389beb80a72e038416e9/types_pyperclip-1.11.0.20260508.tar.gz", hash = "sha256:e5dafdc929874f3f6bf495171d06cbc22483954a9ac0699ca53abbf9eadc592d", size = 7323, upload-time = "2026-05-08T04:48:18.355Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d2/61/02207b51ce9f3967d52e72749118d77a730cc29acad1ad623aa9b49a4e2f/types_pyperclip-1.11.0.20260508-py3-none-any.whl", hash = "sha256:4c55f5d7d2224804c54d936881a0e53d8e41b909a64611333662eb04e9bfd1e4", size = 7628, upload-time = "2026-05-08T04:48:17.593Z" },
 ]
 
 [[package]]

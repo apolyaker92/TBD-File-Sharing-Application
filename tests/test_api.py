@@ -1,10 +1,12 @@
 import json
+import threading
 import unittest
 from unittest import mock
 
 import iroh
+import pyperclip
 
-from punchdrop import gui
+from punchdrop.api import Api, EventSender, describe_status, short_id
 from punchdrop.node import PeerConnected
 
 
@@ -34,22 +36,33 @@ class FakeNode:
         return self.path(str(addr.id()))
 
 
+class FakeWindow:
+    def __init__(self):
+        self.scripts = []
+        self.evaluated = threading.Event()
+
+    def evaluate_js(self, script):
+        self.scripts.append(script)
+        self.evaluated.set()
+
+
 class TestApi(unittest.TestCase):
     def setUp(self):
         self.key = iroh.SecretKey.generate()
         self.node = FakeNode()
-        self.api = gui.Api(self.key, self.node)
+        self.events = EventSender()
+        self.api = Api(self.key, self.node, self.events)
         self.other_id = str(iroh.SecretKey.generate().public())
 
     def test_get_device_uses_our_key(self):
         device = self.api.get_device()
         self.assertEqual(device["id"], str(self.key.public()))
-        self.assertEqual(device["short_id"], gui.short_id(device["id"]))
+        self.assertEqual(device["short_id"], short_id(device["id"]))
         self.assertEqual(device["status"], "online")
         self.assertFalse(device["name"].endswith(".local"))
 
     def test_short_id_format(self):
-        self.assertEqual(gui.short_id("abcdefgh" + "0" * 52 + "wxyz"), "abcdefgh…wxyz")
+        self.assertEqual(short_id("abcdefgh" + "0" * 52 + "wxyz"), "abcdefgh…wxyz")
 
     def test_starts_with_no_connections(self):
         self.assertEqual(self.api.list_connections(), [])
@@ -112,7 +125,7 @@ class TestApi(unittest.TestCase):
 
     def test_save_connection_without_nickname_uses_short_id(self):
         [connection] = self.api.save_connection(self.other_id, "   ")
-        self.assertEqual(connection["name"], gui.short_id(self.other_id))
+        self.assertEqual(connection["name"], short_id(self.other_id))
 
     def test_verify_remembers_existing_nickname(self):
         self.api.save_connection(self.other_id, "Cole's laptop")
@@ -131,57 +144,57 @@ class TestApi(unittest.TestCase):
         self.assertFalse(self.api.set_auto_accept(False)["auto_accept"])
         self.assertFalse(self.api.get_settings()["auto_accept"])
 
-    def test_copy_text_sends_value_to_clipboard_command(self):
-        with (
-            mock.patch.object(gui, "clipboard_command", return_value=["pbcopy"]),
-            mock.patch.object(gui.subprocess, "run") as run,
-        ):
+    def test_copy_text_uses_the_clipboard(self):
+        with mock.patch.object(pyperclip, "copy") as copy:
             self.assertTrue(self.api.copy_text(self.other_id))
-        run.assert_called_once()
-        self.assertEqual(run.call_args.args[0], ["pbcopy"])
-        self.assertEqual(run.call_args.kwargs["input"], self.other_id.encode())
+        copy.assert_called_once_with(self.other_id)
 
-    def test_copy_text_without_clipboard_tool(self):
-        with mock.patch.object(gui, "clipboard_command", return_value=None):
-            self.assertFalse(self.api.copy_text(self.other_id))
-
-    def test_copy_text_reports_failure(self):
-        with (
-            mock.patch.object(gui, "clipboard_command", return_value=["pbcopy"]),
-            mock.patch.object(gui.subprocess, "run", side_effect=OSError),
+    def test_copy_text_without_clipboard(self):
+        with mock.patch.object(
+            pyperclip, "copy", side_effect=pyperclip.PyperclipException
         ):
             self.assertFalse(self.api.copy_text(self.other_id))
 
     def test_events_include_short_id_and_contact_name(self):
         self.api.save_connection(self.other_id, "Cole's laptop")
-        self.api._attach_window(object())
-        with (
-            mock.patch.object(self.api, "_evaluate") as evaluate,
-            mock.patch.object(
-                gui.threading,
-                "Thread",
-                side_effect=lambda target, args, daemon: mock.Mock(
-                    start=lambda: target(*args)
-                ),
-            ),
-        ):
-            self.api._on_node_event(
-                PeerConnected(self.other_id, "direct via 1.2.3.4:5, 1 ms", True)
-            )
-        script = evaluate.call_args.args[0]
+        window = FakeWindow()
+        self.events.window = window
+        self.api._on_node_event(
+            PeerConnected(self.other_id, "direct via 1.2.3.4:5, 1 ms", True)
+        )
+        self.assertTrue(window.evaluated.wait(5))
+        [script] = window.scripts
         detail = json.loads(
             script[script.index("detail: ") + 8 : script.rindex("}))")].strip()
         )
-        self.assertEqual(detail["short_id"], gui.short_id(self.other_id))
+        self.assertEqual(detail["short_id"], short_id(self.other_id))
         self.assertEqual(detail["contact_name"], "Cole's laptop")
         self.assertEqual(detail["name"], "peer_connected")
 
+    def test_events_are_dropped_without_a_window(self):
+        self.api._on_node_event(PeerConnected(self.other_id, "direct", True))
+
+    def test_public_methods_are_the_frontend_api(self):
+        public = sorted(name for name in vars(Api) if not name.startswith("_"))
+        self.assertEqual(
+            public,
+            [
+                "copy_text",
+                "get_device",
+                "get_settings",
+                "list_connections",
+                "save_connection",
+                "set_auto_accept",
+                "verify_device",
+            ],
+        )
+
     def test_describe_status(self):
         self.assertEqual(
-            gui.describe_status("direct via 1.2.3.4:5, 1 ms"), "Direct connection"
+            describe_status("direct via 1.2.3.4:5, 1 ms"), "Direct connection"
         )
-        self.assertEqual(gui.describe_status("relayed via relay, 40 ms"), "Using relay")
-        self.assertEqual(gui.describe_status(None), "Connected")
+        self.assertEqual(describe_status("relayed via relay, 40 ms"), "Using relay")
+        self.assertEqual(describe_status(None), "Connected")
 
 
 if __name__ == "__main__":

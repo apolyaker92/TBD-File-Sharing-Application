@@ -1,17 +1,11 @@
-import argparse
 import json
-import platform
-import shutil
 import socket
-import subprocess
 import threading
-from importlib import resources
-from typing import TypedDict
+from typing import Protocol, TypedDict
 
 import iroh
-import webview
+import pyperclip
 
-from punchdrop import identity
 from punchdrop.models import (
     BackendEvent,
     Connection,
@@ -32,9 +26,6 @@ from punchdrop.node import (
     StatusChanged,
 )
 
-FRONTEND_INDEX = resources.files("punchdrop") / "web" / "index.html"
-DEV_SERVER = "http://localhost:5173"
-
 
 def short_id(full_id: str) -> str:
     return f"{full_id[:8]}…{full_id[-4:]}"
@@ -47,19 +38,6 @@ def parse_address(text: str) -> iroh.EndpointAddr:
     return iroh.EndpointAddr(iroh.EndpointId.from_string(text), None, [])
 
 
-def clipboard_command() -> list[str] | None:
-    system = platform.system()
-    if system == "Darwin":
-        return ["pbcopy"]
-    if system == "Windows":
-        return ["clip"]
-    if shutil.which("wl-copy"):
-        return ["wl-copy"]
-    if shutil.which("xclip"):
-        return ["xclip", "-selection", "clipboard"]
-    return None
-
-
 def describe_status(path: str | None) -> str:
     path = path or ""
     if path.startswith("direct"):
@@ -69,35 +47,75 @@ def describe_status(path: str | None) -> str:
     return "Connected"
 
 
+class Window(Protocol):
+    def evaluate_js(self, script: str) -> object: ...
+
+
+class EventSender:
+    """
+    Sends backend events to the frontend as `punchdrop` DOM events.
+
+    Kept separate from `Api` because pywebview exposes every public method and
+    attribute of `Api` to JavaScript; this lets `main` attach the window without
+    reaching into `Api`'s private state.
+    """
+
+    window: Window | None
+
+    def __init__(self) -> None:
+        self.window = None
+
+    def send(self, event: BackendEvent) -> None:
+        if self.window is None:
+            return
+        detail = json.dumps(event)
+        script = f"window.dispatchEvent(new CustomEvent('punchdrop', {{ detail: {detail} }}))"
+        # evaluate_js blocks until the page responds, so keep it off the node's event loop.
+        threading.Thread(
+            target=self._evaluate, args=(self.window, script), daemon=True
+        ).start()
+
+    @staticmethod
+    def _evaluate(window: Window, script: str) -> None:
+        try:
+            _ = window.evaluate_js(script)
+        except Exception:
+            pass
+
+
 class Contact(TypedDict):
     name: str
 
 
 class Api:
+    """
+    The methods the frontend calls through pywebview.
+
+    Every public method becomes part of the frontend API and of the generated
+    `BackendApi` TypeScript interface, so anything else must stay private.
+    """
+
     _key: iroh.SecretKey
     _node: Node
+    _events: EventSender
     _contacts: dict[str, Contact]
     _settings: Settings
-    _window: webview.Window | None
 
-    def __init__(self, key: iroh.SecretKey, node: Node) -> None:
+    def __init__(self, key: iroh.SecretKey, node: Node, events: EventSender) -> None:
         self._key = key
         self._node = node
+        self._events = events
         node.on_event = self._on_node_event
         # TODO: save trusted devices and settings in SQLCipher so they survive a restart (TrustedConnection entity).
         self._contacts = {}
         self._settings = Settings(auto_accept=True, save_dir="Downloads")
-        self._window = None
-
-    def _attach_window(self, window: webview.Window) -> None:
-        self._window = window
 
     def _contact_name(self, device_id: str) -> str | None:
         contact = self._contacts.get(device_id)
         return contact["name"] if contact else None
 
     def _on_node_event(self, event: NodeEvent) -> None:
-        self._emit(self._backend_event(event))
+        self._events.send(self._backend_event(event))
 
     def _backend_event(self, event: NodeEvent) -> BackendEvent:
         match event:
@@ -119,21 +137,6 @@ class Api:
                     short_id=short_id(device_id),
                     contact_name=self._contact_name(device_id),
                 )
-
-    def _emit(self, event: BackendEvent) -> None:
-        if self._window is None:
-            return
-        detail = json.dumps(event)
-        script = f"window.dispatchEvent(new CustomEvent('punchdrop', {{ detail: {detail} }}))"
-        threading.Thread(target=self._evaluate, args=(script,), daemon=True).start()
-
-    def _evaluate(self, script: str) -> None:
-        if self._window is None:
-            return
-        try:
-            _ = self._window.evaluate_js(script)
-        except Exception:
-            pass
 
     def get_device(self) -> Device:
         device_id = str(self._key.public())
@@ -197,12 +200,9 @@ class Api:
         return self.list_connections()
 
     def copy_text(self, text: str) -> bool:
-        command = clipboard_command()
-        if command is None:
-            return False
         try:
-            _ = subprocess.run(command, input=str(text).encode(), check=True, timeout=5)
-        except (OSError, subprocess.SubprocessError):
+            pyperclip.copy(str(text))
+        except pyperclip.PyperclipException:
             return False
         return True
 
@@ -214,38 +214,3 @@ class Api:
     def set_auto_accept(self, enabled: bool) -> Settings:
         self._settings["auto_accept"] = bool(enabled)
         return self._settings
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser()
-    _ = parser.add_argument(
-        "--dev",
-        action="store_true",
-        help="load the Vite dev server instead of the built frontend",
-    )
-    args = parser.parse_args()
-
-    if not args.dev and not FRONTEND_INDEX.is_file():
-        raise SystemExit(
-            "Frontend not built. Run `uv run poe build-ui`, or start with --dev."
-        )
-
-    key = identity.get_private_key()
-    node = Node(key)
-    api = Api(key, node)
-    node.start()
-
-    url = DEV_SERVER if args.dev else str(FRONTEND_INDEX)
-    window = webview.create_window(  # pyright: ignore[reportUnknownMemberType]
-        "PunchDrop", url, js_api=api, width=1100, height=720, min_size=(860, 560)
-    )
-    if window is None:
-        raise SystemExit("Could not create the PunchDrop window.")
-
-    api._attach_window(window)  # pyright: ignore[reportPrivateUsage]
-    window.events.closed += node.stop
-    webview.start(debug=args.dev, http_server=not args.dev)
-
-
-if __name__ == "__main__":
-    main()
