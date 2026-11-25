@@ -21,12 +21,22 @@ export function applyTheme(theme: Theme) {
     document.documentElement.classList.toggle('dark', theme === 'dark')
 }
 
+// Elements with their own color transitions would otherwise keep fading after the crossfade ends.
+function applyThemeInstantly(theme: Theme) {
+    const pause = document.createElement('style')
+    pause.textContent = '*, *::before, *::after { transition: none !important; }'
+    document.head.appendChild(pause)
+    applyTheme(theme)
+    void document.body.offsetHeight
+    pause.remove()
+}
+
 export function saveTheme(theme: Theme) {
     storage()?.setItem(STORAGE_KEY, theme)
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (!document.startViewTransition || reduceMotion) {
-        applyTheme(theme)
+        applyThemeInstantly(theme)
         return
     }
-    document.startViewTransition(() => applyTheme(theme))
+    document.startViewTransition(() => applyThemeInstantly(theme))
 }
