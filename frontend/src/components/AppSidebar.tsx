@@ -53,7 +53,7 @@ export default function AppSidebar({ page, onNavigate, device }: AppSidebarProps
                                     <SidebarMenuButton
                                         isActive={page === id}
                                         onClick={() => onNavigate(id)}
-                                        className="h-9.5 gap-3 px-3.5 [&_svg]:size-4.5"
+                                        className="h-9.5 gap-3 px-3.5 data-active:bg-brand/10 data-active:text-brand data-active:hover:bg-brand/15 data-active:hover:text-brand [&_svg]:size-4.5"
                                     >
                                         <Icon />
                                         <span>{label}</span>

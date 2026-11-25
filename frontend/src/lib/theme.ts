@@ -23,5 +23,10 @@ export function applyTheme(theme: Theme) {
 
 export function saveTheme(theme: Theme) {
     storage()?.setItem(STORAGE_KEY, theme)
-    applyTheme(theme)
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (!document.startViewTransition || reduceMotion) {
+        applyTheme(theme)
+        return
+    }
+    document.startViewTransition(() => applyTheme(theme))
 }
