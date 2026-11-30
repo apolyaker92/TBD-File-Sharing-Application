@@ -1,5 +1,6 @@
 import argparse
 import socket
+import sys
 import time
 from importlib import resources
 
@@ -10,6 +11,12 @@ from punchdrop.api import Api, EventSender
 from punchdrop.node import Node
 
 FRONTEND_INDEX = resources.files("punchdrop") / "web" / "index.html"
+# Windows needs an .ico; macOS, GTK and Qt all read the SVG.
+APP_ICON = (
+    resources.files("punchdrop")
+    / "assets"
+    / ("icon.ico" if sys.platform == "win32" else "icon.svg")
+)
 
 DEV_PORT = 5173
 DEV_SERVER = f"http://localhost:{DEV_PORT}"
@@ -54,7 +61,7 @@ def run(url: str, dev: bool) -> None:
 
     events.window = window
     window.events.closed += node.stop
-    webview.start(debug=dev, http_server=not dev)
+    webview.start(debug=dev, http_server=not dev, icon=str(APP_ICON))
 
 
 if __name__ == "__main__":
