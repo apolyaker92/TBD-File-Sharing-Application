@@ -5,6 +5,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { Toaster } from '@/components/ui/toast'
 import { useBackend } from '@/hooks/use-backend'
+import { isMac } from '@/lib/platform'
 import type { Page } from '@/pages'
 import Connections from '@/screens/Connections'
 import Send from '@/screens/Send'
@@ -31,6 +32,8 @@ export default function App() {
 
     return (
         <Toaster>
+            {/* With no title bar on macOS, this strip is what moves the window. */}
+            {isMac && <div className="pywebview-drag-region fixed inset-x-0 top-0 z-50 h-7" />}
             <SidebarProvider className="h-svh" style={{ '--sidebar-width': '16.25rem' } as CSSProperties}>
                 <AppSidebar page={page} onNavigate={setPage} device={device} />
                 <SidebarInset className="overflow-y-auto px-13 pt-16 pb-12">

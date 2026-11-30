@@ -1,4 +1,5 @@
 import argparse
+import importlib
 import socket
 import sys
 import time
@@ -61,7 +62,28 @@ def run(url: str, dev: bool) -> None:
 
     events.window = window
     window.events.closed += node.stop
+    if sys.platform == "darwin":
+        window.events.before_show += hide_titlebar
     webview.start(debug=dev, http_server=not dev, icon=str(APP_ICON))
+
+
+# Let the page run under the traffic lights instead of a separate grey title bar.
+def hide_titlebar() -> None:
+    appkit = importlib.import_module("AppKit")
+    app_helper = importlib.import_module("PyObjCTools.AppHelper")
+
+    def apply() -> None:
+        native = appkit.NSApp.windows()[0]
+        native.setStyleMask_(
+            native.styleMask() | appkit.NSWindowStyleMaskFullSizeContentView
+        )
+        native.setTitlebarAppearsTransparent_(True)
+        native.setTitleVisibility_(appkit.NSWindowTitleHidden)
+        # pywebview paints the title bar a solid colour; clear it so the page shows through.
+        titlebar = native.contentView().superview().subviews().lastObject()
+        titlebar.setBackgroundColor_(appkit.NSColor.clearColor())
+
+    app_helper.callAfter(apply)
 
 
 if __name__ == "__main__":

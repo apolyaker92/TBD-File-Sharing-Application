@@ -6,6 +6,8 @@ import CopyText from '@/components/CopyText'
 import StatusDot from '@/components/StatusDot'
 import ThemeToggle from '@/components/ThemeToggle'
 import ShareDialog from '@/components/ShareDialog'
+import { isMac } from '@/lib/platform'
+import { cn } from '@/lib/utils'
 import {
     Sidebar,
     SidebarContent,
@@ -35,7 +37,7 @@ interface AppSidebarProps {
 export default function AppSidebar({ page, onNavigate, device }: AppSidebarProps) {
     return (
         <Sidebar collapsible="none" className="h-svh border-r">
-            <SidebarHeader className="px-4 pt-7 pb-0">
+            <SidebarHeader className={cn('px-4 pb-0', isMac ? 'pt-12' : 'pt-7')}>
                 <div className="flex items-center gap-2 pl-3">
                     <img src={logoLight} alt="PunchDrop" className="h-6.5 w-auto dark:hidden" />
                     <img src={logoDark} alt="PunchDrop" className="hidden h-6.5 w-auto dark:block" />
