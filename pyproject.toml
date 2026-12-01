@@ -5,7 +5,6 @@ description = "Prototype: peer-to-peer, privacy-first file sharing app"
 requires-python = ">=3.11"
 dependencies = [
     "iroh==1.1.0",
-    "blake3==1.0.11",
     "spake2==0.9",
     "keyring==25.7.0",
     "sqlcipher3==0.6.4",
@@ -16,7 +15,6 @@ dependencies = [
 
 [project.scripts]
 punchdrop = "punchdrop.__main__:main"
-punchdrop-cli = "punchdrop.cli:cli"
 
 [dependency-groups]
 dev = [
