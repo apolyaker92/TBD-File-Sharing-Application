@@ -144,6 +144,15 @@ class TestTransfer(unittest.IsolatedAsyncioTestCase):
         self.assertIsInstance(saved, transfer.TransferError)
         self.assertEqual((self.inbox / "a.txt").read_bytes(), b"keep me")
 
+    async def test_never_deletes_an_existing_part_file(self):
+        self.inbox.mkdir()
+        _ = (self.inbox / "a.txt.part").write_bytes(b"not ours")
+        (sent, saved), _ = await self.run_transfer([self.make_file("a.txt", 5)])
+        self.assertIsInstance(sent, Exception)
+        self.assertIsInstance(saved, FileExistsError)
+        self.assertEqual((self.inbox / "a.txt.part").read_bytes(), b"not ours")
+        self.assertFalse((self.inbox / "a.txt").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

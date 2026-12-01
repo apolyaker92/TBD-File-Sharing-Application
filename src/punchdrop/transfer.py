@@ -5,7 +5,7 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import BinaryIO, cast
 
 import iroh
 
@@ -178,8 +178,13 @@ async def receive_files(
         for index, file in enumerate(offer.files):
             target = unique_path(save_dir, file.name)
             part = target.with_name(target.name + ".part")
+            # Opened outside the try: if a .part file is already there, fail without deleting it.
+            out = part.open("xb")
             try:
-                digest = await _receive_bytes(recv, part, file.size, index, on_progress)
+                with out:
+                    digest = await _receive_bytes(
+                        recv, out, file.size, index, on_progress
+                    )
                 done = await read_message(recv)
                 if done.get("type") != "done" or done.get("sha256") != digest:
                     raise TransferError(f"{file.name} arrived damaged")
@@ -207,20 +212,19 @@ async def _abort(send: iroh.SendStream, recv: iroh.RecvStream) -> None:
 
 async def _receive_bytes(
     recv: iroh.RecvStream,
-    part: Path,
+    out: BinaryIO,
     size: int,
     index: int,
     on_progress: ProgressHandler,
 ) -> str:
     digest = hashlib.sha256()
     received = 0
-    with part.open("xb") as out:
-        while received < size:
-            chunk = await recv.read(min(CHUNK_SIZE, size - received))
-            if not chunk:
-                raise TransferError("the sender stopped partway through a file")
-            digest.update(chunk)
-            _ = out.write(chunk)
-            received += len(chunk)
-            on_progress(index, received)
+    while received < size:
+        chunk = await recv.read(min(CHUNK_SIZE, size - received))
+        if not chunk:
+            raise TransferError("the sender stopped partway through a file")
+        digest.update(chunk)
+        _ = out.write(chunk)
+        received += len(chunk)
+        on_progress(index, received)
     return digest.hexdigest()
