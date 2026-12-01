@@ -44,6 +44,7 @@ export default function App() {
                         <Connections connections={connections} onConnectionsChange={setConnections} />
                     )}
                     {page === 'transfers' && <Transfers />}
+                    
                     {page === 'settings' && settings && (
                         <Settings settings={settings} onAutoAcceptChange={setAutoAccept} />
                     )}
