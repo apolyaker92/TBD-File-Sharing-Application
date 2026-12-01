@@ -5,7 +5,6 @@ import logoLight from '@/assets/punchdrop-horizontal-light.svg'
 import CopyText from '@/components/CopyText'
 import StatusDot from '@/components/StatusDot'
 import ThemeToggle from '@/components/ThemeToggle'
-import ShareDialog from '@/components/ShareDialog'
 import { isMac } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 import {
@@ -85,7 +84,16 @@ export default function AppSidebar({ page, onNavigate, device }: AppSidebarProps
                         <LockIcon className="size-3" />
                         Key in system keychain
                     </div>
-                    <ShareDialog device={device} />
+                    {/* TODO: a Share dialog with a QR code of the ticket, for pairing in person. */}
+                    <CopyText
+                        value={device?.id ?? ''}
+                        disabled={!device}
+                        variant="link"
+                        size="default"
+                        className="h-auto px-0"
+                    >
+                        Copy my ID
+                    </CopyText>
                 </div>
             </SidebarFooter>
         </Sidebar>
