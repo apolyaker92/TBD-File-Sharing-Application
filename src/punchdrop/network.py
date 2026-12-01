@@ -2,7 +2,8 @@ import asyncio
 
 import iroh
 
-ALPN = b"punchdrop/0"
+# Bump the number when the transfer protocol changes in a way old versions cannot read.
+ALPN = b"punchdrop/1"
 
 
 async def bind_endpoint(key: iroh.SecretKey) -> iroh.Endpoint:

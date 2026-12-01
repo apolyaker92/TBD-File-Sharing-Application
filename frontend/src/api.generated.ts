@@ -7,6 +7,10 @@ export type DeviceKind = 'phone' | 'laptop' | 'desktop'
 
 export type VerifyFailure = 'invalid' | 'self' | 'offline' | 'unreachable'
 
+export type TransferDirection = 'send' | 'receive'
+
+export type TransferStatus = 'pending' | 'in_progress' | 'complete' | 'failed'
+
 export interface Device {
     name: string
     id: string
@@ -22,10 +26,10 @@ export interface Connection {
     kind: DeviceKind
     online: boolean
     status: string
+    auto_accept: boolean
 }
 
 export interface Settings {
-    auto_accept: boolean
     save_dir: string
 }
 
@@ -43,6 +47,23 @@ export interface VerifyError {
 }
 
 export type VerifyResult = VerifySuccess | VerifyError
+
+export interface PickedFile {
+    path: string
+    name: string
+    size: number
+}
+
+export interface TransferItem {
+    transfer_id: string
+    direction: TransferDirection
+    peer_name: string
+    file_name: string
+    bytes_transferred: number
+    total_bytes: number
+    status: TransferStatus
+    error: string | null
+}
 
 export interface NodeStatusEvent {
     name: 'node_status'
@@ -71,7 +92,17 @@ export interface PeerDisconnectedEvent {
     name: 'peer_disconnected'
 }
 
-export type BackendEvent = NodeStatusEvent | PeerConnectedEvent | PeerDisconnectedEvent
+export interface FilesDroppedEvent {
+    name: 'files_dropped'
+    files: PickedFile[]
+}
+
+export interface TransferUpdatedEvent {
+    name: 'transfer_updated'
+    transfer: TransferItem
+}
+
+export type BackendEvent = NodeStatusEvent | PeerConnectedEvent | PeerDisconnectedEvent | FilesDroppedEvent | TransferUpdatedEvent
 
 export interface BackendApi {
     get_device(): Promise<Device>
@@ -79,7 +110,10 @@ export interface BackendApi {
     list_connections(): Promise<Connection[]>
     verify_device(text: string): Promise<VerifyResult>
     save_connection(device_id: string, nickname: string): Promise<Connection[]>
+    set_auto_accept(device_id: string, enabled: boolean): Promise<Connection[]>
     copy_text(text: string): Promise<boolean>
     get_settings(): Promise<Settings>
-    set_auto_accept(enabled: boolean): Promise<Settings>
+    pick_files(): Promise<PickedFile[]>
+    list_transfers(): Promise<TransferItem[]>
+    send_files(device_id: string, paths: string[]): Promise<null>
 }

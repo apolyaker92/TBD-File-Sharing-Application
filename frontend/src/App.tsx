@@ -14,7 +14,7 @@ import Transfers from '@/screens/Transfers'
 
 export default function App() {
     const [page, setPage] = useState<Page>('send')
-    const { available, device, connections, setConnections, settings, setAutoAccept } = useBackend()
+    const { available, device, connections, setConnections, settings, transfers } = useBackend()
 
     if (!available) {
         return (
@@ -38,16 +38,17 @@ export default function App() {
                 <AppSidebar page={page} onNavigate={setPage} device={device} />
                 <SidebarInset className="overflow-y-auto px-13 pt-16 pb-12">
                     {page === 'send' && (
-                        <Send connections={connections} onAddConnection={() => setPage('connections')} />
+                        <Send
+                            connections={connections}
+                            onAddConnection={() => setPage('connections')}
+                            onSent={() => setPage('transfers')}
+                        />
                     )}
                     {page === 'connections' && (
                         <Connections connections={connections} onConnectionsChange={setConnections} />
                     )}
-                    {page === 'transfers' && <Transfers />}
-                    
-                    {page === 'settings' && settings && (
-                        <Settings settings={settings} onAutoAcceptChange={setAutoAccept} />
-                    )}
+                    {page === 'transfers' && <Transfers transfers={transfers} />}
+                    {page === 'settings' && settings && <Settings settings={settings} />}
                 </SidebarInset>
             </SidebarProvider>
             {/* TODO: incoming transfer request dialog (UI-07) and transfer progress notifications (UI-08). */}

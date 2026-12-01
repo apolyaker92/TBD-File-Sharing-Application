@@ -4,11 +4,11 @@ import markLight from '@/assets/punchdrop-mark-for-light-bg.svg'
 import { cn } from '@/lib/utils'
 
 interface DropZoneProps {
-    onFiles: (files: File[]) => void
     onBrowse: () => void
 }
 
-export default function DropZone({ onFiles, onBrowse }: DropZoneProps) {
+// Only shows the drop highlight. Python picks up the dropped files (see watch_drops in __main__.py).
+export default function DropZone({ onBrowse }: DropZoneProps) {
     const [over, setOver] = useState(false)
 
     return (
@@ -24,7 +24,6 @@ export default function DropZone({ onFiles, onBrowse }: DropZoneProps) {
             onDrop={(e) => {
                 e.preventDefault()
                 setOver(false)
-                onFiles([...e.dataTransfer.files])
             }}
             className={cn(
                 'flex h-75 w-full flex-col items-center justify-center gap-2 rounded-xl border-[1.5px] border-dashed bg-card text-center transition-colors outline-none hover:border-muted-foreground/40 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',

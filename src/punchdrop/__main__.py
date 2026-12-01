@@ -4,11 +4,14 @@ import socket
 import sys
 import time
 from importlib import resources
+from pathlib import Path
 
 import webview
+from webview.dom import DOMEventHandler
 
 from punchdrop import identity
-from punchdrop.api import Api, EventSender
+from punchdrop.api import Api, EventSender, picked_file
+from punchdrop.models import FilesDroppedEvent
 from punchdrop.node import Node
 
 FRONTEND_INDEX = resources.files("punchdrop") / "web" / "index.html"
@@ -62,9 +65,26 @@ def run(url: str, dev: bool) -> None:
 
     events.window = window
     window.events.closed += node.stop
+    window.events.loaded += lambda: watch_drops(window, events)
     if sys.platform == "darwin":
         window.events.before_show += hide_titlebar
     webview.start(debug=dev, http_server=not dev, icon=str(APP_ICON))
+
+
+# Browsers hide where a dropped file lives, so read the paths here and pass them to the page.
+# TODO: accept dropped folders.
+def watch_drops(window: webview.Window, events: EventSender) -> None:
+    def on_drop(event: dict[str, dict[str, list[dict[str, str]]]]) -> None:
+        dropped = event.get("dataTransfer", {}).get("files", [])
+        paths = [
+            Path(f["pywebviewFullPath"]) for f in dropped if "pywebviewFullPath" in f
+        ]
+        files = [picked_file(path) for path in paths if path.is_file()]
+        if files:
+            events.send(FilesDroppedEvent(name="files_dropped", files=files))
+
+    # pywebview types this as a plain Event, but DOM events accept a DOMEventHandler.
+    window.dom.document.events.drop += DOMEventHandler(on_drop, prevent_default=True)  # pyright: ignore[reportOperatorIssue]
 
 
 # Let the page run under the traffic lights instead of a separate grey title bar.

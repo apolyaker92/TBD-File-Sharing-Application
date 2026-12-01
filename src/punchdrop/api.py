@@ -2,11 +2,16 @@ import json
 import socket
 import sys
 import threading
+import time
+import uuid
+from collections.abc import Sequence
+from pathlib import Path
 from typing import Protocol, TypedDict, cast
 
 import iroh
 import pyperclip
 
+from punchdrop import transfer
 from punchdrop.models import (
     BackendEvent,
     Connection,
@@ -14,7 +19,12 @@ from punchdrop.models import (
     NodeStatusEvent,
     PeerConnectedEvent,
     PeerDisconnectedEvent,
+    PickedFile,
     Settings,
+    TransferDirection,
+    TransferItem,
+    TransferStatus,
+    TransferUpdatedEvent,
     VerifyError,
     VerifyResult,
     VerifySuccess,
@@ -26,6 +36,10 @@ from punchdrop.node import (
     PeerDisconnected,
     StatusChanged,
 )
+
+# Progress events go through evaluate_js, so send at most this often per transfer.
+PROGRESS_INTERVAL = 0.1
+OPEN_FILES_DIALOG = 10  # webview.FileDialog.OPEN
 
 
 def short_id(full_id: str) -> str:
@@ -48,6 +62,10 @@ def describe_status(path: str | None) -> str:
     return "Connected"
 
 
+def picked_file(path: Path) -> PickedFile:
+    return PickedFile(path=str(path), name=path.name, size=path.stat().st_size)
+
+
 class NativeHandle(Protocol):
     def ToInt64(self) -> int: ...
 
@@ -58,6 +76,10 @@ class NativeWindow(Protocol):
 
 class Window(Protocol):
     def evaluate_js(self, script: str) -> object: ...
+
+    def create_file_dialog(
+        self, dialog_type: int = ..., directory: str = ..., allow_multiple: bool = ...
+    ) -> Sequence[str] | None: ...
 
 
 class EventSender:
@@ -107,6 +129,7 @@ class EventSender:
 
 class Contact(TypedDict):
     name: str
+    auto_accept: bool
 
 
 class Api:
@@ -122,15 +145,23 @@ class Api:
     _events: EventSender
     _contacts: dict[str, Contact]
     _settings: Settings
+    _transfers: dict[str, TransferItem]
+    _last_sent: dict[str, float]
+    _lock: threading.Lock
 
     def __init__(self, key: iroh.SecretKey, node: Node, events: EventSender) -> None:
         self._key = key
         self._node = node
         self._events = events
         node.on_event = self._on_node_event
+        node.on_stream = self._on_stream
         # TODO: save trusted devices and settings in SQLCipher so they survive a restart (TrustedConnection entity).
         self._contacts = {}
-        self._settings = Settings(auto_accept=True, save_dir="Downloads")
+        self._settings = Settings(save_dir="Downloads")
+        # TODO: keep transfer history across restarts.
+        self._transfers = {}
+        self._last_sent = {}
+        self._lock = threading.Lock()
 
     def _contact_name(self, device_id: str) -> str | None:
         contact = self._contacts.get(device_id)
@@ -191,6 +222,7 @@ class Api:
                     kind="desktop",
                     online=online,
                     status=status,
+                    auto_accept=contact["auto_accept"],
                 )
             )
         return connections
@@ -219,9 +251,16 @@ class Api:
 
     # TODO: add edit and delete for trusted devices, with confirmation (UC-02, UI-04 and UI-04b).
     def save_connection(self, device_id: str, nickname: str) -> list[Connection]:
+        existing = self._contacts.get(device_id)
         self._contacts[device_id] = Contact(
-            name=nickname.strip() or short_id(device_id)
+            name=nickname.strip() or short_id(device_id),
+            auto_accept=existing["auto_accept"] if existing else False,
         )
+        return self.list_connections()
+
+    def set_auto_accept(self, device_id: str, enabled: bool) -> list[Connection]:
+        if device_id in self._contacts:
+            self._contacts[device_id]["auto_accept"] = bool(enabled)
         return self.list_connections()
 
     def copy_text(self, text: str) -> bool:
@@ -231,11 +270,134 @@ class Api:
             return False
         return True
 
+    # TODO: let the user pick the save folder and use it for received files.
     def get_settings(self) -> Settings:
         return self._settings
 
-    # TODO: actually auto-accept or prompt for incoming transfers based on this setting (UC-04, UC-05).
-    # TODO: let the user pick the save folder and use it for received files.
-    def set_auto_accept(self, enabled: bool) -> Settings:
-        self._settings["auto_accept"] = bool(enabled)
-        return self._settings
+    def pick_files(self) -> list[PickedFile]:
+        window = self._events.window
+        if window is None:
+            return []
+        chosen = window.create_file_dialog(OPEN_FILES_DIALOG, allow_multiple=True)
+        return [picked_file(Path(path)) for path in chosen or []]
+
+    def list_transfers(self) -> list[TransferItem]:
+        with self._lock:
+            return [TransferItem(**item) for item in reversed(self._transfers.values())]
+
+    # TODO: send to several devices at once, and let the user cancel a transfer.
+    def send_files(self, device_id: str, paths: list[str]) -> None:
+        files = [Path(path) for path in paths]
+        ids = [
+            self._add_transfer("send", device_id, file.name, file.stat().st_size)
+            for file in files
+        ]
+        _ = self._node.submit(self._send(device_id, files, ids))
+
+    async def _send(self, device_id: str, files: list[Path], ids: list[str]) -> None:
+        try:
+            conn = self._node.connection(device_id)
+            if conn is None:
+                raise transfer.TransferError("not connected")
+            await transfer.send_files(
+                conn, files, lambda index, done: self._progress(ids, index, done)
+            )
+        except Exception as error:
+            self._finish(ids, "failed", describe_error(error))
+        else:
+            self._finish(ids, "complete")
+
+    async def _on_stream(self, device_id: str, stream: iroh.BiStream) -> None:
+        ids: list[str] = []
+
+        def decide(offer: transfer.Offer) -> bool:
+            if not self._should_accept(device_id, offer):
+                return False
+            ids.extend(
+                self._add_transfer("receive", device_id, file.name, file.size)
+                for file in offer.files
+            )
+            return True
+
+        try:
+            _ = await transfer.receive_files(
+                stream,
+                Path.home() / self._settings["save_dir"],
+                decide,
+                lambda index, done: self._progress(ids, index, done),
+            )
+        except Exception as error:
+            self._finish(ids, "failed", describe_error(error))
+        else:
+            self._finish(ids, "complete")
+
+    def _should_accept(self, device_id: str, offer: transfer.Offer) -> bool:
+        """Only contacts with auto-accept turned on can send files for now."""
+        # TODO: ask the user instead of refusing everyone else (UC-04, UC-05), and cap the size of offer.
+        _ = offer
+        contact = self._contacts.get(device_id)
+        return contact is not None and contact["auto_accept"]
+
+    def _add_transfer(
+        self, direction: TransferDirection, device_id: str, file_name: str, size: int
+    ) -> str:
+        transfer_id = uuid.uuid4().hex
+        item = TransferItem(
+            transfer_id=transfer_id,
+            direction=direction,
+            peer_name=self._contact_name(device_id) or short_id(device_id),
+            file_name=file_name,
+            bytes_transferred=0,
+            total_bytes=size,
+            status="pending",
+            error=None,
+        )
+        with self._lock:
+            self._transfers[transfer_id] = item
+        self._publish(transfer_id)
+        return transfer_id
+
+    def _progress(self, ids: list[str], index: int, done: int) -> None:
+        # Reaching file `index` means every file before it was confirmed.
+        for earlier in ids[:index]:
+            if self._transfers[earlier]["status"] != "complete":
+                self._update(earlier, "complete")
+        transfer_id = ids[index]
+        item = self._transfers[transfer_id]
+        first = item["status"] == "pending"
+        item["bytes_transferred"] = done
+        item["status"] = "in_progress"
+        now = time.monotonic()
+        if first or now - self._last_sent.get(transfer_id, 0) >= PROGRESS_INTERVAL:
+            self._last_sent[transfer_id] = now
+            self._publish(transfer_id)
+
+    def _finish(
+        self, ids: list[str], status: TransferStatus, error: str | None = None
+    ) -> None:
+        for transfer_id in ids:
+            if self._transfers[transfer_id]["status"] != "complete":
+                self._update(transfer_id, status, error)
+
+    def _update(
+        self, transfer_id: str, status: TransferStatus, error: str | None = None
+    ) -> None:
+        item = self._transfers[transfer_id]
+        item["status"] = status
+        item["error"] = error
+        if status == "complete":
+            item["bytes_transferred"] = item["total_bytes"]
+        _ = self._last_sent.pop(transfer_id, None)
+        self._publish(transfer_id)
+
+    def _publish(self, transfer_id: str) -> None:
+        item = TransferItem(**self._transfers[transfer_id])
+        self._events.send(TransferUpdatedEvent(name="transfer_updated", transfer=item))
+
+
+def describe_error(error: Exception) -> str:
+    if isinstance(error, transfer.TransferRejected):
+        return "Declined by the other device"
+    if isinstance(error, transfer.TransferError):
+        return str(error)
+    return "Connection lost"

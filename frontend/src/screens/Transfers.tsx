@@ -2,17 +2,8 @@ import { ArrowLeftRightIcon } from 'lucide-react'
 import PageHeader from '@/components/PageHeader'
 import SectionLabel from '@/components/SectionLabel'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import type { TransferItem } from '@/api'
 import { formatBytes } from '@/lib/format'
-
-interface TransferItem {
-    transfer_id: string
-    direction: 'send' | 'receive'
-    peer_name: string
-    file_name: string
-    bytes_transferred: number
-    total_bytes: number
-    status: 'pending' | 'in_progress' | 'complete' | 'failed'
-}
 
 interface TransfersProps {
     transfers?: TransferItem[]
@@ -72,7 +63,7 @@ export default function Transfers({ transfers = [] }: TransfersProps) {
                                 </div>
                                 <p className="mt-2 text-sm text-muted-foreground">
                                     {formatBytes(transfer.bytes_transferred)} of {formatBytes(transfer.total_bytes)} ·{' '}
-                                    {progress}% · {transfer.status.replace('_', ' ')}
+                                    {progress}% · {transfer.error ?? transfer.status.replace('_', ' ')}
                                 </p>
                             </li>
                         )

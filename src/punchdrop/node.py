@@ -1,6 +1,7 @@
 import asyncio
 import threading
 from collections.abc import Callable, Coroutine
+from concurrent.futures import Future
 from dataclasses import dataclass
 from typing import TypeVar
 
@@ -34,6 +35,8 @@ class PeerDisconnected:
 
 NodeEvent = StatusChanged | PeerConnected | PeerDisconnected
 EventHandler = Callable[[NodeEvent], None]
+# Runs on the node's event loop for each stream another device opens to us.
+StreamHandler = Callable[[str, iroh.BiStream], Coroutine[object, object, None]]
 
 
 def ignore_event(_event: NodeEvent) -> None:
@@ -42,6 +45,7 @@ def ignore_event(_event: NodeEvent) -> None:
 
 class Node:
     on_event: EventHandler
+    on_stream: StreamHandler | None
     endpoint: iroh.Endpoint | None
     status: NodeStatus
 
@@ -51,17 +55,20 @@ class Node:
     _connections: dict[str, iroh.Connection]
     _paths: dict[str, str]
     _ready: threading.Event
+    _tasks: set[asyncio.Task[object]]
 
     def __init__(
         self, key: iroh.SecretKey, on_event: EventHandler | None = None
     ) -> None:
         self._key = key
         self.on_event = on_event or ignore_event
+        self.on_stream = None
         self._loop = asyncio.new_event_loop()
         self._thread = threading.Thread(target=self._loop.run_forever, daemon=True)
         self._connections = {}
         self._paths = {}
         self._ready = threading.Event()
+        self._tasks = set()
         self.endpoint = None
         self.status = "starting"
 
@@ -100,6 +107,13 @@ class Node:
     def path(self, device_id: str) -> str | None:
         return self._paths.get(device_id)
 
+    def connection(self, device_id: str) -> iroh.Connection | None:
+        return self._connections.get(device_id)
+
+    def submit(self, coro: Coroutine[object, object, T]) -> "Future[T]":
+        """Run `coro` on the node's event loop without waiting for it."""
+        return asyncio.run_coroutine_threadsafe(coro, self._loop)
+
     def connect(self, addr: iroh.EndpointAddr) -> str:
         return self._run(self._connect(addr), timeout=CONNECT_TIMEOUT + 10)
 
@@ -116,7 +130,7 @@ class Node:
         self.status = "online"
         self._ready.set()
         self.on_event(StatusChanged(self.status))
-        _ = self._loop.create_task(self._accept_loop())
+        self._spawn(self._accept_loop())
 
     # TODO: refuse devices on the blocked list, and decide what to do with unknown devices (UC-01, BlockedDevice).
     async def _accept_loop(self) -> None:
@@ -129,7 +143,7 @@ class Node:
                 continue
             if conn is None:
                 return
-            _ = self._loop.create_task(self._track(conn, incoming=True))
+            self._spawn(self._track(conn, incoming=True))
 
     async def _connect(self, addr: iroh.EndpointAddr) -> str:
         assert self.endpoint is not None
@@ -138,7 +152,6 @@ class Node:
         )
         return await self._track(conn, incoming=False)
 
-    # TODO: send and receive files over this connection: header (name, size, BLAKE3 hash), chunks, verify (UC-03).
     # TODO: handle both devices dialing each other at once (two connections open for the same device).
     async def _track(self, conn: iroh.Connection, incoming: bool) -> str:
         device_id = str(conn.remote_id())
@@ -146,8 +159,24 @@ class Node:
         path = await network.wait_for_direct_path(conn, seconds=3)
         self._paths[device_id] = path
         self.on_event(PeerConnected(device_id, path, incoming))
-        _ = self._loop.create_task(self._watch(device_id, conn))
+        self._spawn(self._watch(device_id, conn))
+        self._spawn(self._serve(device_id, conn))
         return path
+
+    def _spawn(self, coro: Coroutine[object, object, object]) -> None:
+        # The loop only keeps weak references to tasks, so hold them until they finish.
+        task = self._loop.create_task(coro)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _serve(self, device_id: str, conn: iroh.Connection) -> None:
+        while True:
+            try:
+                stream = await conn.accept_bi()
+            except iroh.IrohError:
+                return
+            if self.on_stream is not None:
+                self._spawn(self.on_stream(device_id, stream))
 
     async def _watch(self, device_id: str, conn: iroh.Connection) -> None:
         try:

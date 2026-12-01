@@ -1,5 +1,5 @@
 import { MonitorIcon } from 'lucide-react'
-import type { Connection } from '@/api'
+import { call, type Connection } from '@/api'
 import CopyText from '@/components/CopyText'
 import PageHeader from '@/components/PageHeader'
 import SectionLabel from '@/components/SectionLabel'
@@ -8,6 +8,7 @@ import AddConnectionDialog from '@/components/AddConnectionDialog'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item'
+import { Switch } from '@/components/ui/switch'
 import { kindIcons } from '@/lib/devices'
 
 interface ConnectionsProps {
@@ -16,6 +17,10 @@ interface ConnectionsProps {
 }
 
 export default function Connections({ connections, onConnectionsChange }: ConnectionsProps) {
+    async function setAutoAccept(id: string, enabled: boolean) {
+        onConnectionsChange(await call('set_auto_accept', id, enabled))
+    }
+
     return (
         <>
             <PageHeader
@@ -58,7 +63,15 @@ export default function Connections({ connections, onConnectionsChange }: Connec
                                         {connection.online ? 'Online' : 'Offline'} · {connection.status}
                                     </ItemDescription>
                                 </ItemContent>
-                                <ItemActions>
+                                <ItemActions className="gap-6">
+                                    <label className="flex items-center gap-2.5 text-sm text-muted-foreground">
+                                        Auto-accept
+                                        <Switch
+                                            checked={connection.auto_accept}
+                                            onCheckedChange={(checked) => setAutoAccept(connection.id, checked)}
+                                            aria-label={`Automatically accept files from ${connection.name}`}
+                                        />
+                                    </label>
                                     {/* TODO: open Manage connection: rename and delete (UI-04, UI-04b). */}
                                     <Button variant="outline" size="sm">
                                         Manage

@@ -6,6 +6,7 @@ from unittest import mock
 import iroh
 import pyperclip
 
+from punchdrop import transfer
 from punchdrop.api import Api, EventSender, describe_status, short_id
 from punchdrop.node import PeerConnected
 
@@ -139,10 +140,25 @@ class TestApi(unittest.TestCase):
         self.assertEqual(len(connections), 1)
         self.assertEqual(connections[0]["name"], "Cole's laptop")
 
-    def test_toggle_auto_accept(self):
-        self.assertTrue(self.api.get_settings()["auto_accept"])
-        self.assertFalse(self.api.set_auto_accept(False)["auto_accept"])
-        self.assertFalse(self.api.get_settings()["auto_accept"])
+    def test_auto_accept_is_off_for_new_contacts(self):
+        [connection] = self.api.save_connection(self.other_id, "Cole")
+        self.assertFalse(connection["auto_accept"])
+
+    def test_auto_accept_is_per_contact_and_survives_a_rename(self):
+        _ = self.api.save_connection(self.other_id, "Cole")
+        [connection] = self.api.set_auto_accept(self.other_id, True)
+        self.assertTrue(connection["auto_accept"])
+        [connection] = self.api.save_connection(self.other_id, "Cole's laptop")
+        self.assertTrue(connection["auto_accept"])
+
+    def test_only_auto_accept_contacts_can_send(self):
+        offer = transfer.Offer([transfer.FileOffer("a.txt", 1)])
+        stranger = str(iroh.SecretKey.generate().public())
+        _ = self.api.save_connection(self.other_id, "Cole")
+        self.assertFalse(self.api._should_accept(self.other_id, offer))
+        _ = self.api.set_auto_accept(self.other_id, True)
+        self.assertTrue(self.api._should_accept(self.other_id, offer))
+        self.assertFalse(self.api._should_accept(stranger, offer))
 
     def test_copy_text_uses_the_clipboard(self):
         with mock.patch.object(pyperclip, "copy") as copy:
@@ -183,7 +199,10 @@ class TestApi(unittest.TestCase):
                 "get_device",
                 "get_settings",
                 "list_connections",
+                "list_transfers",
+                "pick_files",
                 "save_connection",
+                "send_files",
                 "set_auto_accept",
                 "set_titlebar_theme",
                 "verify_device",

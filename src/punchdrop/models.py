@@ -7,6 +7,8 @@ from typing import Literal, TypedDict
 NodeStatus = Literal["starting", "online", "error", "stopped"]
 DeviceKind = Literal["phone", "laptop", "desktop"]
 VerifyFailure = Literal["invalid", "self", "offline", "unreachable"]
+TransferDirection = Literal["send", "receive"]
+TransferStatus = Literal["pending", "in_progress", "complete", "failed"]
 
 
 class Device(TypedDict):
@@ -24,10 +26,10 @@ class Connection(TypedDict):
     kind: DeviceKind
     online: bool
     status: str
+    auto_accept: bool
 
 
 class Settings(TypedDict):
-    auto_accept: bool
     save_dir: str
 
 
@@ -45,6 +47,23 @@ class VerifyError(TypedDict):
 
 
 VerifyResult = VerifySuccess | VerifyError
+
+
+class PickedFile(TypedDict):
+    path: str
+    name: str
+    size: int
+
+
+class TransferItem(TypedDict):
+    transfer_id: str
+    direction: TransferDirection
+    peer_name: str
+    file_name: str
+    bytes_transferred: int
+    total_bytes: int
+    status: TransferStatus
+    error: str | None
 
 
 class NodeStatusEvent(TypedDict):
@@ -68,4 +87,20 @@ class PeerDisconnectedEvent(PeerFields):
     name: Literal["peer_disconnected"]
 
 
-BackendEvent = NodeStatusEvent | PeerConnectedEvent | PeerDisconnectedEvent
+class FilesDroppedEvent(TypedDict):
+    name: Literal["files_dropped"]
+    files: list[PickedFile]
+
+
+class TransferUpdatedEvent(TypedDict):
+    name: Literal["transfer_updated"]
+    transfer: TransferItem
+
+
+BackendEvent = (
+    NodeStatusEvent
+    | PeerConnectedEvent
+    | PeerDisconnectedEvent
+    | FilesDroppedEvent
+    | TransferUpdatedEvent
+)
