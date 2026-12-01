@@ -75,6 +75,7 @@ export type BackendEvent = NodeStatusEvent | PeerConnectedEvent | PeerDisconnect
 
 export interface BackendApi {
     get_device(): Promise<Device>
+    set_titlebar_theme(dark: boolean): Promise<null>
     list_connections(): Promise<Connection[]>
     verify_device(text: string): Promise<VerifyResult>
     save_connection(device_id: string, nickname: string): Promise<Connection[]>

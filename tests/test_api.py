@@ -185,6 +185,7 @@ class TestApi(unittest.TestCase):
                 "list_connections",
                 "save_connection",
                 "set_auto_accept",
+                "set_titlebar_theme",
                 "verify_device",
             ],
         )

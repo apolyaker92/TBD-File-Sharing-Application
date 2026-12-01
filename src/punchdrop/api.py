@@ -1,7 +1,8 @@
 import json
 import socket
+import sys
 import threading
-from typing import Protocol, TypedDict
+from typing import Protocol, TypedDict, cast
 
 import iroh
 import pyperclip
@@ -47,6 +48,14 @@ def describe_status(path: str | None) -> str:
     return "Connected"
 
 
+class NativeHandle(Protocol):
+    def ToInt64(self) -> int: ...
+
+
+class NativeWindow(Protocol):
+    Handle: NativeHandle
+
+
 class Window(Protocol):
     def evaluate_js(self, script: str) -> object: ...
 
@@ -64,6 +73,19 @@ class EventSender:
 
     def __init__(self) -> None:
         self.window = None
+
+    def set_titlebar_theme(self, dark: bool) -> None:
+        if self.window is None:
+            raise RuntimeError("The PunchDrop window is not initialized.")
+        if sys.platform != "win32":
+            return
+        native = cast(NativeWindow | None, getattr(self.window, "native", None))
+        if native is None:
+            raise RuntimeError("The native PunchDrop window is not initialized.")
+
+        from punchdrop.titlebar import set_windows_titlebar_theme
+
+        set_windows_titlebar_theme(native.Handle.ToInt64(), dark)
 
     def send(self, event: BackendEvent) -> None:
         if self.window is None:
@@ -147,6 +169,9 @@ class Api:
             status=self._node.status,
             ticket=self._node.ticket(),
         )
+
+    def set_titlebar_theme(self, dark: bool) -> None:
+        self._events.set_titlebar_theme(dark)
 
     def list_connections(self) -> list[Connection]:
         connections: list[Connection] = []
