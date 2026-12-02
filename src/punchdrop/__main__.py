@@ -13,6 +13,7 @@ from punchdrop import identity
 from punchdrop.api import Api, EventSender, picked_file
 from punchdrop.models import FilesDroppedEvent
 from punchdrop.node import Node
+from punchdrop.database import Storage, short_id
 
 FRONTEND_INDEX = resources.files("punchdrop") / "web" / "index.html"
 # Windows needs an .ico; macOS, GTK and Qt all read the SVG.
@@ -54,7 +55,11 @@ def run(url: str, dev: bool) -> None:
     key = identity.get_private_key()
     node = Node(key)
     events = EventSender()
-    api = Api(key, node, events)
+    try:
+        storage = Storage()
+    except StorageError as error:
+        raise SystemExit(str(error)) from None
+    api = Api(key, node, events, storage)
     node.start()
 
     window = webview.create_window(  # pyright: ignore[reportUnknownMemberType]
@@ -64,7 +69,13 @@ def run(url: str, dev: bool) -> None:
         raise SystemExit("Could not create the PunchDrop window.")
 
     events.window = window
-    window.events.closed += node.stop
+
+    def shutdown() -> None:
+        # Stop the node first so nothing writes to the database after it closes.
+        node.stop()
+        storage.close()
+
+    window.events.closed += shutdown
     window.events.loaded += lambda: watch_drops(window, events)
     if sys.platform == "darwin":
         window.events.before_show += hide_titlebar

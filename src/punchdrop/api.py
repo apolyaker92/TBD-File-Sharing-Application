@@ -6,7 +6,7 @@ import time
 import uuid
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Protocol, TypedDict, cast
+from typing import Any, Protocol, cast
 
 import iroh
 import pyperclip
@@ -29,6 +29,7 @@ from punchdrop.models import (
     VerifyResult,
     VerifySuccess,
 )
+
 from punchdrop.node import (
     Node,
     NodeEvent,
@@ -36,14 +37,11 @@ from punchdrop.node import (
     PeerDisconnected,
     StatusChanged,
 )
+from punchdrop.database import Storage, short_id
 
 # Progress events go through evaluate_js, so send at most this often per transfer.
 PROGRESS_INTERVAL = 0.1
 OPEN_FILES_DIALOG = 10  # webview.FileDialog.OPEN
-
-
-def short_id(full_id: str) -> str:
-    return f"{full_id[:8]}…{full_id[-4:]}"
 
 
 def parse_address(text: str) -> iroh.EndpointAddr:
@@ -127,11 +125,6 @@ class EventSender:
             pass
 
 
-class Contact(TypedDict):
-    name: str
-    auto_accept: bool
-
-
 class Api:
     """
     The methods the frontend calls through pywebview.
@@ -143,29 +136,35 @@ class Api:
     _key: iroh.SecretKey
     _node: Node
     _events: EventSender
-    _contacts: dict[str, Contact]
-    _settings: Settings
+    _storage: Storage
     _transfers: dict[str, TransferItem]
+    _peers: dict[str, str]
     _last_sent: dict[str, float]
     _lock: threading.Lock
 
-    def __init__(self, key: iroh.SecretKey, node: Node, events: EventSender) -> None:
+    def __init__(
+        self,
+        key: iroh.SecretKey,
+        node: Node,
+        events: EventSender,
+        storage: Storage,
+    ) -> None:
         self._key = key
         self._node = node
         self._events = events
+        self._storage = storage
         node.on_event = self._on_node_event
         node.on_stream = self._on_stream
-        # TODO: save trusted devices and settings in SQLCipher so they survive a restart (TrustedConnection entity).
-        self._contacts = {}
-        self._settings = Settings(save_dir="Downloads")
-        # TODO: keep transfer history across restarts.
+        # Transfers running right now. Finished ones are also saved in storage.
         self._transfers = {}
+        # Which device each transfer is with, needed when saving it to history.
+        self._peers = {}
         self._last_sent = {}
         self._lock = threading.Lock()
 
     def _contact_name(self, device_id: str) -> str | None:
-        contact = self._contacts.get(device_id)
-        return contact["name"] if contact else None
+        contact = self._storage.get_connection(device_id)
+        return contact["nickname"] if contact else None
 
     def _on_node_event(self, event: NodeEvent) -> None:
         self._events.send(self._backend_event(event))
@@ -206,7 +205,8 @@ class Api:
 
     def list_connections(self) -> list[Connection]:
         connections: list[Connection] = []
-        for device_id, contact in self._contacts.items():
+        for contact in self._storage.list_connections():
+            device_id = contact["device_id"]
             online = self._node.is_connected(device_id)
             status = (
                 describe_status(self._node.path(device_id))
@@ -217,9 +217,9 @@ class Api:
                 Connection(
                     id=device_id,
                     short_id=short_id(device_id),
-                    name=contact["name"],
+                    name=contact["nickname"],
                     # TODO: learn the real device type (laptop, desktop, phone) from the other device.
-                    kind="desktop",
+                    kind=contact["kind"],
                     online=online,
                     status=status,
                     auto_accept=contact["auto_accept"],
@@ -251,16 +251,11 @@ class Api:
 
     # TODO: add edit and delete for trusted devices, with confirmation (UC-02, UI-04 and UI-04b).
     def save_connection(self, device_id: str, nickname: str) -> list[Connection]:
-        existing = self._contacts.get(device_id)
-        self._contacts[device_id] = Contact(
-            name=nickname.strip() or short_id(device_id),
-            auto_accept=existing["auto_accept"] if existing else False,
-        )
+        self._storage.save_connection(device_id, nickname)
         return self.list_connections()
 
     def set_auto_accept(self, device_id: str, enabled: bool) -> list[Connection]:
-        if device_id in self._contacts:
-            self._contacts[device_id]["auto_accept"] = bool(enabled)
+        _ = self._storage.set_auto_accept(device_id, bool(enabled))
         return self.list_connections()
 
     def copy_text(self, text: str) -> bool:
@@ -272,7 +267,7 @@ class Api:
 
     # TODO: let the user pick the save folder and use it for received files.
     def get_settings(self) -> Settings:
-        return self._settings
+        return self._storage.get_settings()
 
     def pick_files(self) -> list[PickedFile]:
         window = self._events.window
@@ -283,7 +278,17 @@ class Api:
 
     def list_transfers(self) -> list[TransferItem]:
         with self._lock:
-            return [TransferItem(**item) for item in reversed(self._transfers.values())]
+            running = [
+                TransferItem(**item) for item in reversed(self._transfers.values())
+            ]
+        # History from earlier runs (and declined offers) comes after this run's.
+        seen = {item["transfer_id"] for item in running}
+        saved = [
+            history_item(row)
+            for row in self._storage.list_transfers()
+            if row["transfer_id"] not in seen
+        ]
+        return running + saved
 
     # TODO: send to several devices at once, and let the user cancel a transfer.
     def send_files(self, device_id: str, paths: list[str]) -> None:
@@ -312,6 +317,7 @@ class Api:
 
         def decide(offer: transfer.Offer) -> bool:
             if not self._should_accept(device_id, offer):
+                self._record_rejected(device_id, offer)
                 return False
             ids.extend(
                 self._add_transfer("receive", device_id, file.name, file.size)
@@ -322,7 +328,7 @@ class Api:
         try:
             _ = await transfer.receive_files(
                 stream,
-                Path.home() / self._settings["save_dir"],
+                Path.home() / self._storage.get_settings()["save_dir"],
                 decide,
                 lambda index, done: self._progress(ids, index, done),
             )
@@ -335,8 +341,27 @@ class Api:
         """Only contacts with auto-accept turned on can send files for now."""
         # TODO: ask the user instead of refusing everyone else (UC-04, UC-05), and cap the size of offer.
         _ = offer
-        contact = self._contacts.get(device_id)
+        if self._storage.is_blocked(device_id):
+            return False
+        contact = self._storage.get_connection(device_id)
         return contact is not None and contact["auto_accept"]
+
+    def _record_rejected(self, device_id: str, offer: transfer.Offer) -> None:
+        """Keep declined offers in the history, except from blocked devices."""
+        if self._storage.is_blocked(device_id):
+            return  # a blocked device must not be able to fill the history
+        name = self._contact_name(device_id) or short_id(device_id)
+        for file in offer.files:
+            self._storage.add_transfer(
+                uuid.uuid4().hex,
+                device_id,
+                name,
+                file.name,
+                file.size,
+                "receive",
+                "rejected",
+                "Declined",
+            )
 
     def _add_transfer(
         self, direction: TransferDirection, device_id: str, file_name: str, size: int
@@ -354,6 +379,7 @@ class Api:
         )
         with self._lock:
             self._transfers[transfer_id] = item
+            self._peers[transfer_id] = device_id
         self._publish(transfer_id)
         return transfer_id
 
@@ -388,11 +414,45 @@ class Api:
         if status == "complete":
             item["bytes_transferred"] = item["total_bytes"]
         _ = self._last_sent.pop(transfer_id, None)
+        self._save_history(transfer_id)
         self._publish(transfer_id)
+
+    def _save_history(self, transfer_id: str) -> None:
+        """Save a transfer once it has finished, so it survives a restart."""
+        item = self._transfers[transfer_id]
+        status = item["status"]
+        if status == "pending" or status == "in_progress":
+            return
+        self._storage.add_transfer(
+            transfer_id,
+            self._peers[transfer_id],
+            item["peer_name"],
+            item["file_name"],
+            item["total_bytes"],
+            item["direction"],
+            status,
+            item["error"],
+        )
 
     def _publish(self, transfer_id: str) -> None:
         item = TransferItem(**self._transfers[transfer_id])
         self._events.send(TransferUpdatedEvent(name="transfer_updated", transfer=item))
+
+
+def history_item(row: dict[str, Any]) -> TransferItem:
+    """Turn a saved history row into what the frontend shows."""
+    complete = row["status"] == "complete"
+    return TransferItem(
+        transfer_id=row["transfer_id"],
+        direction=row["direction"],
+        peer_name=row["peer_name"],
+        file_name=row["file_name"],
+        bytes_transferred=row["size"] if complete else 0,
+        total_bytes=row["size"],
+        # The frontend has no "rejected" status; a declined offer shows as failed.
+        status="complete" if complete else "failed",
+        error=row["error"],
+    )
 
 
 def describe_error(error: Exception) -> str:

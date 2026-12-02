@@ -5,7 +5,7 @@ Shared types between frontend and backend
 from typing import Literal, TypedDict
 
 NodeStatus = Literal["starting", "online", "error", "stopped"]
-DeviceKind = Literal["phone", "laptop", "desktop"]
+DeviceKind = Literal["phone", "laptop", "desktop", "unknown"]
 VerifyFailure = Literal["invalid", "self", "offline", "unreachable"]
 TransferDirection = Literal["send", "receive"]
 TransferStatus = Literal["pending", "in_progress", "complete", "failed"]

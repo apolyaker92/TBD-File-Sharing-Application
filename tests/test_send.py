@@ -7,6 +7,7 @@ import iroh
 
 from punchdrop.api import Api, EventSender
 from punchdrop.node import Node
+from punchdrop.database import Storage
 
 TIMEOUT = 30
 
@@ -14,8 +15,9 @@ TIMEOUT = 30
 def start_app(save_dir: Path) -> tuple[Api, Node]:
     key = iroh.SecretKey.generate()
     node = Node(key)
-    api = Api(key, node, EventSender())
-    api._settings["save_dir"] = str(save_dir)  # pyright: ignore[reportPrivateUsage]
+    storage = Storage(":memory:", "a" * 64)
+    api = Api(key, node, EventSender(), storage)
+    storage.update_settings(save_dir=str(save_dir)) # pyright: ignore[reportPrivateUsage]
     node.start()
     assert node.wait_until_ready(TIMEOUT)
     return api, node

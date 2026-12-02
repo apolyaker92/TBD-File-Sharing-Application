@@ -3,7 +3,7 @@
 
 export type NodeStatus = 'starting' | 'online' | 'error' | 'stopped'
 
-export type DeviceKind = 'phone' | 'laptop' | 'desktop'
+export type DeviceKind = 'phone' | 'laptop' | 'desktop' | 'unknown'
 
 export type VerifyFailure = 'invalid' | 'self' | 'offline' | 'unreachable'
 

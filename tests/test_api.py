@@ -9,6 +9,7 @@ import pyperclip
 from punchdrop import transfer
 from punchdrop.api import Api, EventSender, describe_status, short_id
 from punchdrop.node import PeerConnected
+from punchdrop.database import Storage
 
 
 class FakeNode:
@@ -52,7 +53,9 @@ class TestApi(unittest.TestCase):
         self.key = iroh.SecretKey.generate()
         self.node = FakeNode()
         self.events = EventSender()
-        self.api = Api(self.key, self.node, self.events)
+        self.storage = Storage(":memory:", "a" * 64)
+        self.addCleanup(self.storage.close)
+        self.api = Api(self.key, self.node, self.events, self.storage)
         self.other_id = str(iroh.SecretKey.generate().public())
 
     def test_get_device_uses_our_key(self):
