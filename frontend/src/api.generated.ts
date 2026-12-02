@@ -110,6 +110,7 @@ export interface BackendApi {
     list_connections(): Promise<Connection[]>
     verify_device(text: string): Promise<VerifyResult>
     save_connection(device_id: string, nickname: string): Promise<Connection[]>
+    remove_connection(device_id: string): Promise<Connection[]>
     set_auto_accept(device_id: string, enabled: boolean): Promise<Connection[]>
     copy_text(text: string): Promise<boolean>
     get_settings(): Promise<Settings>

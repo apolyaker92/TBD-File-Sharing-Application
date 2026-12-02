@@ -249,9 +249,13 @@ class Api:
             existing_name=self._contact_name(device_id),
         )
 
-    # TODO: add edit and delete for trusted devices, with confirmation (UC-02, UI-04 and UI-04b).
+    # TODO: rename a trusted device from the Manage screen (UC-02, UI-04).
     def save_connection(self, device_id: str, nickname: str) -> list[Connection]:
         self._storage.save_connection(device_id, nickname)
+        return self.list_connections()
+
+    def remove_connection(self, device_id: str) -> list[Connection]:
+        _ = self._contacts.pop(device_id, None)
         return self.list_connections()
 
     def set_auto_accept(self, device_id: str, enabled: bool) -> list[Connection]:

@@ -5,7 +5,7 @@ import PageHeader from '@/components/PageHeader'
 import SectionLabel from '@/components/SectionLabel'
 import StatusDot from '@/components/StatusDot'
 import AddConnectionDialog from '@/components/AddConnectionDialog'
-import { Button } from '@/components/ui/button'
+import RemoveConnectionDialog from '@/components/RemoveConnectionDialog'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item'
 import { Switch } from '@/components/ui/switch'
@@ -72,10 +72,8 @@ export default function Connections({ connections, onConnectionsChange }: Connec
                                             aria-label={`Automatically accept files from ${connection.name}`}
                                         />
                                     </label>
-                                    {/* TODO: open Manage connection: rename and delete (UI-04, UI-04b). */}
-                                    <Button variant="outline" size="sm">
-                                        Manage
-                                    </Button>
+                                    {/* TODO: rename from a Manage screen (UI-04). */}
+                                    <RemoveConnectionDialog connection={connection} onRemoved={onConnectionsChange} />
                                 </ItemActions>
                             </Item>
                         )

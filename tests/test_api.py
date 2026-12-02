@@ -143,6 +143,18 @@ class TestApi(unittest.TestCase):
         self.assertEqual(len(connections), 1)
         self.assertEqual(connections[0]["name"], "Cole's laptop")
 
+    def test_remove_connection(self):
+        _ = self.api.save_connection(self.other_id, "Cole")
+        self.assertEqual(self.api.remove_connection(self.other_id), [])
+        self.assertEqual(self.api.list_connections(), [])
+
+    def test_removed_contacts_can_no_longer_send(self):
+        offer = transfer.Offer([transfer.FileOffer("a.txt", 1)])
+        _ = self.api.save_connection(self.other_id, "Cole")
+        _ = self.api.set_auto_accept(self.other_id, True)
+        _ = self.api.remove_connection(self.other_id)
+        self.assertFalse(self.api._should_accept(self.other_id, offer))
+
     def test_auto_accept_is_off_for_new_contacts(self):
         [connection] = self.api.save_connection(self.other_id, "Cole")
         self.assertFalse(connection["auto_accept"])
@@ -204,6 +216,7 @@ class TestApi(unittest.TestCase):
                 "list_connections",
                 "list_transfers",
                 "pick_files",
+                "remove_connection",
                 "save_connection",
                 "send_files",
                 "set_auto_accept",
