@@ -255,7 +255,7 @@ class Api:
         return self.list_connections()
 
     def remove_connection(self, device_id: str) -> list[Connection]:
-        _ = self._contacts.pop(device_id, None)
+        self._storage.delete_connection(device_id)
         return self.list_connections()
 
     def set_auto_accept(self, device_id: str, enabled: bool) -> list[Connection]:
