@@ -32,6 +32,19 @@ uv run poe build-ui
 uv run punchdrop
 ```
 
+### Configuration
+
+No environment variables, accounts, secrets or sample data are needed. On first launch each device makes its own key and stores it in the OS keychain. Connections and transfer history are saved in an encrypted database at `~/.punchdrop/punchdrop.db`, whose key is also kept in the keychain. Received files go to `~/Downloads`.
+
+### Try it
+
+There is one kind of user: every device can both send and receive. You need two computers running PunchDrop.
+
+1. On computer A, press **Copy my ID** and send the ID to computer B.
+2. On computer B, open **Connections**, press **Add connection**, paste the ID and press **Send request**.
+3. On computer A, press **Accept** on the request. Both devices now trust each other.
+4. On computer B, drop a file on the **Send** page, pick computer A and press **Send**. Computer A gets an Accept/Decline prompt, or receives the file straight away if auto-accept is on for computer B.
+
 ### Development
 
 Hot-reloading is setup, all that you need to do is run the following command and changes to the frontend should be reflected in realtime:
@@ -65,6 +78,7 @@ uv run poe gen-types
 - [Iroh](https://www.iroh.computer/): device identity, direct encrypted connections (QUIC), relay fallback
 - [pywebview](https://pywebview.flowrl.com/) + [React](https://react.dev/) + [shadcn/ui](https://ui.shadcn.com/): desktop window and interface
 - [keyring](https://pypi.org/project/keyring/): stores each device's private key in the OS keychain
-- Planned: [SPAKE2](https://pypi.org/project/spake2/) short-code pairing, [SQLCipher](https://www.zetetic.net/sqlcipher/) encrypted storage
+- [SQLCipher](https://www.zetetic.net/sqlcipher/): encrypted storage for connections and transfer history
+- Planned: [SPAKE2](https://pypi.org/project/spake2/) short-code pairing
 
 Open work is marked with `TODO:` in the code.

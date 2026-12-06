@@ -3,6 +3,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import iroh
 
@@ -61,6 +62,42 @@ class TestParseOffer(unittest.TestCase):
             _ = transfer.parse_offer(self.offer(files=[]))
 
 
+class TestCleaning(unittest.TestCase):
+    def test_windows_device_names_are_renamed(self):
+        for name in ("CON", "con.txt", "NUL.tar.gz", "COM1.log", "lpt9"):
+            self.assertTrue(transfer.safe_name(name).startswith("_"), name)
+        self.assertEqual(transfer.safe_name("console.txt"), "console.txt")
+
+    def test_invisible_characters_are_dropped_from_file_names(self):
+        # U+202E flips the text, so "photo\u202egpj.exe" looks like "photoexe.jpg".
+        self.assertEqual(transfer.safe_name("photo\u202egpj.exe"), "photogpj.exe")
+
+    def test_trust_names_lose_invisible_characters(self):
+        message = {"type": "trust", "name": "Cole\u202e's\u200b  PC"}
+        self.assertEqual(transfer.parse_trust(message)[0], "Cole's PC")
+
+
+class TestTimeout(unittest.IsolatedAsyncioTestCase):
+    async def test_a_silent_device_fails_the_step(self):
+        with mock.patch.object(transfer, "IDLE_TIMEOUT", 0.05):
+            with self.assertRaises(transfer.TransferError):
+                await transfer.within_timeout(asyncio.sleep(5))
+
+
+class TestParseTrust(unittest.TestCase):
+    def test_reads_name_and_kind(self):
+        message = {"type": "trust", "name": "  Cole's PC ", "kind": "laptop"}
+        self.assertEqual(transfer.parse_trust(message), ("Cole's PC", "laptop"))
+
+    def test_bad_fields_become_safe_defaults(self):
+        message = {"type": "trust", "name": 42, "kind": "toaster"}
+        self.assertEqual(transfer.parse_trust(message), ("", "unknown"))
+
+    def test_long_names_are_cut(self):
+        name, _ = transfer.parse_trust({"type": "trust", "name": "x" * 500})
+        self.assertEqual(len(name), transfer.MAX_NAME_LENGTH)
+
+
 class TestTransfer(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.sender = await asyncio.wait_for(
@@ -95,10 +132,14 @@ class TestTransfer(unittest.IsolatedAsyncioTestCase):
         assert self.server_conn is not None
         server_conn = self.server_conn
 
+        async def decide(_offer: transfer.Offer) -> bool:
+            return accept
+
         async def receive() -> list[Path]:
             stream = await server_conn.accept_bi()
+            offer = transfer.parse_offer(await transfer.read_message(stream.recv()))
             return await transfer.receive_files(
-                stream, self.inbox, lambda _offer: accept, lambda _i, _n: None
+                stream, offer, self.inbox, decide, lambda _i, _n: None
             )
 
         progress: list[tuple[int, int]] = []
@@ -113,6 +154,25 @@ class TestTransfer(unittest.IsolatedAsyncioTestCase):
             TIMEOUT,
         )
         return results, progress
+
+    async def test_trust_message_round_trip(self):
+        assert self.server_conn is not None
+        server_conn = self.server_conn
+
+        async def answer() -> tuple[str, str]:
+            stream = await server_conn.accept_bi()
+            result = transfer.parse_trust(await transfer.read_message(stream.recv()))
+            await transfer.write_message(stream.send(), {"type": "ok"})
+            await stream.send().finish()
+            return result
+
+        _, received = await asyncio.wait_for(
+            asyncio.gather(
+                transfer.send_trust(self.conn, "Cole's PC", "desktop"), answer()
+            ),
+            TIMEOUT,
+        )
+        self.assertEqual(received, ("Cole's PC", "desktop"))
 
     async def test_sends_files_intact(self):
         paths = [

@@ -1,4 +1,4 @@
-#windows hide title bar and set color of title bar text and background
+# windows hide title bar and set color of title bar text and background
 import ctypes
 from collections.abc import Callable
 from ctypes import wintypes

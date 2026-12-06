@@ -4,15 +4,29 @@ This is how two PunchDrop apps send files to each other. Every app (desktop now,
 
 ## Connection
 
-Devices connect with Iroh using the ALPN "punchdrop/1". Iroh encrypts everything and checks both devices' keys, so the protocol does not deal with encryption.
+Devices connect with Iroh using the ALPN "punchdrop/2". Iroh encrypts everything and checks both devices' keys, so the protocol does not deal with encryption.
 
-Each batch of files uses its own bi-directional stream on that connection. The sender opens it.
+Each batch of files, and each connection request, uses its own bi-directional stream on that connection. The side that starts it opens the stream, and the first message says which one it is.
 
 ## Messages
 
 A message is a 4-byte big-endian length, then that many bytes of UTF-8 JSON. Every message has a "type" field. Ignore fields you don't know, so newer versions can add fields without breaking older ones. Messages can't be bigger than 1 MB.
 
-## Flow
+## Connection requests
+
+Two devices can send each other files only after both have said they trust each other.
+
+1. When the user adds a device, or accepts its request, the app sends it a trust message.
+2. The other device saves it and replies ok. If it already trusts the sender, they are now connected both ways. If not, it shows the user a request with Accept and Block.
+3. If the device can't be reached, the app keeps the request and tries again when the device comes online.
+
+trust: version is 1. name is the sending device's name (at most 64 characters, with invisible characters like right-to-left marks removed) and kind is "phone", "laptop", "desktop" or "unknown". The ID comes from the connection itself, so it is not in the message.
+
+A device that is blocked gets no reply. Its connections are closed straight away, and it can't tell it was blocked. Keep at most 50 requests waiting; a new one replaces the oldest, so made-up devices can't fill the database or push out real requests. A repeated request from the same device updates it without telling the user again.
+
+Devices we don't know get one stream at a time, and at most 20 of them can be connected at once. Saved devices and devices with a waiting request are always let in.
+
+## Sending files
 
 1. The sender sends an offer listing the files.
 2. The receiver replies accept or reject. If it rejects, stop here.
@@ -32,9 +46,11 @@ If either side hits a problem (wrong hash, disk full, bad message, the user quit
 
 ## Rules for the receiver
 
-Only accept from saved contacts that have auto-accept turned on. Reject everyone else.
+If the other device sends or reads nothing for 30 seconds, give up on the stream. The one exception is the reply to an offer: the sender waits up to 90 seconds for it, because the other user may need to answer.
 
-Use only the last part of a file name. Drop any folders, replace the characters < > : " | ? * and control characters with _, and use "file" if nothing is left.
+Accept straight away from trusted devices that have auto-accept turned on. For other trusted devices, ask the user, and reject if they decline or don't answer within 60 seconds. Reject everyone else without asking.
+
+Use only the last part of a file name. Drop any folders, replace the characters < > : " | ? * and control characters with _, remove invisible characters, and use "file" if nothing is left. Put _ in front of names Windows saves as devices (CON, PRN, AUX, NUL, COM1–9, LPT1–9, with any extension).
 
 Never overwrite an existing file.
 
@@ -44,7 +60,6 @@ Reject offers with more than 10,000 files, or any file over 100 GB.
 
 ## Not done yet
 
-Asking the user to accept or decline, instead of rejecting.
 Resuming a transfer that was cut off.
 Sending folders.
 Picking a free name like "photo (1).jpg" instead of failing when the file exists.

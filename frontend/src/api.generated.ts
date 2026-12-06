@@ -5,7 +5,7 @@ export type NodeStatus = 'starting' | 'online' | 'error' | 'stopped'
 
 export type DeviceKind = 'phone' | 'laptop' | 'desktop' | 'unknown'
 
-export type VerifyFailure = 'invalid' | 'self' | 'offline' | 'unreachable'
+export type AddFailure = 'invalid' | 'self'
 
 export type TransferDirection = 'send' | 'receive'
 
@@ -27,26 +27,37 @@ export interface Connection {
     online: boolean
     status: string
     auto_accept: boolean
+    pending: boolean
+}
+
+export interface ConnectionRequest {
+    id: string
+    short_id: string
+    name: string
+    kind: DeviceKind
+}
+
+export interface BlockedDevice {
+    id: string
+    short_id: string
+    name: string | null
 }
 
 export interface Settings {
     save_dir: string
 }
 
-export interface VerifySuccess {
+export interface AddSuccess {
     ok: true
-    id: string
-    short_id: string
-    status: string
-    existing_name: string | null
+    connections: Connection[]
 }
 
-export interface VerifyError {
+export interface AddError {
     ok: false
-    reason: VerifyFailure
+    reason: AddFailure
 }
 
-export type VerifyResult = VerifySuccess | VerifyError
+export type AddResult = AddSuccess | AddError
 
 export interface PickedFile {
     path: string
@@ -63,6 +74,13 @@ export interface TransferItem {
     total_bytes: number
     status: TransferStatus
     error: string | null
+}
+
+export interface TransferRequest {
+    id: string
+    peer_name: string
+    files: string[]
+    total_bytes: number
 }
 
 export interface NodeStatusEvent {
@@ -92,6 +110,19 @@ export interface PeerDisconnectedEvent {
     name: 'peer_disconnected'
 }
 
+export interface ConnectionRequestEvent {
+    name: 'connection_request'
+    request: ConnectionRequest
+}
+
+export interface ConnectionsChangedEvent {
+    name: 'connections_changed'
+}
+
+export interface TransferRequestsChangedEvent {
+    name: 'transfer_requests_changed'
+}
+
 export interface FilesDroppedEvent {
     name: 'files_dropped'
     files: PickedFile[]
@@ -102,18 +133,25 @@ export interface TransferUpdatedEvent {
     transfer: TransferItem
 }
 
-export type BackendEvent = NodeStatusEvent | PeerConnectedEvent | PeerDisconnectedEvent | FilesDroppedEvent | TransferUpdatedEvent
+export type BackendEvent = NodeStatusEvent | PeerConnectedEvent | PeerDisconnectedEvent | ConnectionRequestEvent | ConnectionsChangedEvent | FilesDroppedEvent | TransferUpdatedEvent | TransferRequestsChangedEvent
 
 export interface BackendApi {
     get_device(): Promise<Device>
     set_titlebar_theme(dark: boolean): Promise<null>
     list_connections(): Promise<Connection[]>
-    verify_device(text: string): Promise<VerifyResult>
-    save_connection(device_id: string, nickname: string): Promise<Connection[]>
+    add_connection(text: string, nickname: string): Promise<AddResult>
+    list_requests(): Promise<ConnectionRequest[]>
+    accept_request(device_id: string): Promise<null>
+    list_transfer_requests(): Promise<TransferRequest[]>
+    answer_transfer(request_id: string, accept: boolean): Promise<null>
+    block_device(device_id: string): Promise<null>
+    list_blocked(): Promise<BlockedDevice[]>
+    unblock_device(device_id: string): Promise<null>
     remove_connection(device_id: string): Promise<Connection[]>
     set_auto_accept(device_id: string, enabled: boolean): Promise<Connection[]>
     copy_text(text: string): Promise<boolean>
     get_settings(): Promise<Settings>
+    pick_save_folder(): Promise<Settings>
     pick_files(): Promise<PickedFile[]>
     list_transfers(): Promise<TransferItem[]>
     send_files(device_id: string, paths: string[]): Promise<null>

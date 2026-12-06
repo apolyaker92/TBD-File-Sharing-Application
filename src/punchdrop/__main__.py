@@ -11,9 +11,9 @@ from webview.dom import DOMEventHandler
 
 from punchdrop import identity
 from punchdrop.api import Api, EventSender, picked_file
+from punchdrop.database import Storage, StorageError
 from punchdrop.models import FilesDroppedEvent
 from punchdrop.node import Node
-from punchdrop.database import Storage, short_id
 
 FRONTEND_INDEX = resources.files("punchdrop") / "web" / "index.html"
 # Windows needs an .ico; macOS, GTK and Qt all read the SVG.
@@ -62,8 +62,9 @@ def run(url: str, dev: bool) -> None:
     api = Api(key, node, events, storage)
     node.start()
 
+    # Tall enough that the Send page fits under the Windows title bar without a scroll bar.
     window = webview.create_window(  # pyright: ignore[reportUnknownMemberType]
-        "PunchDrop", url, js_api=api, width=1100, height=720, min_size=(860, 560)
+        "PunchDrop", url, js_api=api, width=1100, height=820, min_size=(860, 760)
     )
     if window is None:
         raise SystemExit("Could not create the PunchDrop window.")

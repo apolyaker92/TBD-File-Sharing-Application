@@ -1,13 +1,18 @@
-import type { Settings as SettingsData } from '@/api'
+import { call, type Settings as SettingsData } from '@/api'
 import PageHeader from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/components/ui/item'
 
 interface SettingsProps {
     settings: SettingsData
+    onSettingsChange: (settings: SettingsData) => void
 }
 
-export default function Settings({ settings }: SettingsProps) {
+export default function Settings({ settings, onSettingsChange }: SettingsProps) {
+    async function changeFolder() {
+        onSettingsChange(await call('pick_save_folder'))
+    }
+
     return (
         <>
             <PageHeader title="Settings" description="Control how PunchDrop handles incoming files." />
@@ -18,8 +23,7 @@ export default function Settings({ settings }: SettingsProps) {
                         <ItemDescription className="font-mono">{settings.save_dir}</ItemDescription>
                     </ItemContent>
                     <ItemActions>
-                        {/* TODO: open a folder picker for the save location. */}
-                        <Button variant="outline" size="sm">
+                        <Button variant="outline" size="sm" onClick={changeFolder}>
                             Change
                         </Button>
                     </ItemActions>

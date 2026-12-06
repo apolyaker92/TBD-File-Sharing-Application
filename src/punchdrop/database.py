@@ -1,40 +1,78 @@
+import importlib
 import json
 import re
 import secrets
+import sqlite3
 import threading
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal, TypedDict, cast
 
 import iroh
 import keyring
-from sqlcipher3 import dbapi2 as sqlite
 
 from punchdrop.models import DeviceKind, Settings, TransferDirection
+
+# sqlcipher3 works like the built-in sqlite3 but has no type hints, so its
+# connection is typed as a sqlite3 one below.
+sqlite = importlib.import_module("sqlcipher3.dbapi2")
 
 DEFAULT_DB_PATH = Path.home() / ".punchdrop" / "punchdrop.db"
 SERVICE_NAME = "PunchDrop"
 DB_KEY_NAME = "Database_Key"
 
-# Tracks database structure changes.
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
-# Allowed transfer history statuses.
 HistoryStatus = Literal["complete", "failed", "rejected"]
 
-# Allowed device types and transfer directions.
 KINDS: tuple[DeviceKind, ...] = ("phone", "laptop", "desktop", "unknown")
 DIRECTIONS: tuple[TransferDirection, ...] = ("send", "receive")
 STATUSES: tuple[HistoryStatus, ...] = ("complete", "failed", "rejected")
 
-# Makes sure the encryption key is exactly 64 hexadecimal characters.
 _KEY_PATTERN = re.compile(r"[0-9a-fA-F]{64}")
+
+
+class TrustedRow(TypedDict):
+    device_id: str
+    nickname: str
+    kind: DeviceKind
+    auto_accept: bool
+    # They have trusted us back, so the connection is no longer pending.
+    mutual: bool
+    # They have received our side of the request, so it doesn't need resending.
+    notified: bool
+    created_at: str
+
+
+class RequestRow(TypedDict):
+    device_id: str
+    name: str
+    kind: DeviceKind
+    created_at: str
+
+
+class BlockedRow(TypedDict):
+    device_id: str
+    nickname: str | None
+    kind: DeviceKind
+    blocked_at: str
+
+
+class TransferRow(TypedDict):
+    transfer_id: str
+    peer_id: str
+    peer_name: str
+    file_name: str
+    size: int
+    direction: TransferDirection
+    status: HistoryStatus
+    error: str | None
+    created_at: str
 
 
 class StorageError(Exception):
     """The database could not be opened or the data was rejected."""
 
 
-# Fallback to shorten device IDs when no nickname is available.
 def short_id(full_id: str) -> str:
     return f"{full_id[:8]}…{full_id[-4:]}"
 
@@ -49,10 +87,8 @@ def get_db_key() -> str:
     return key
 
 
-# Generates the current UTC timestamp.
 NOW = "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
 
-# Creates the tables used to store devices, transfers, and settings.
 SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS trusted_connections (
     device_id   TEXT PRIMARY KEY,
@@ -89,19 +125,39 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 """
 
+# Version 2 adds connection requests. Devices saved before this were added on
+# both sides, so they count as mutual.
+SCHEMA_V2 = f"""
+ALTER TABLE trusted_connections ADD COLUMN mutual INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE trusted_connections ADD COLUMN notified INTEGER NOT NULL DEFAULT 0;
+UPDATE trusted_connections SET mutual = 1, notified = 1;
+
+CREATE TABLE IF NOT EXISTS requests (
+    device_id  TEXT PRIMARY KEY,
+    name       TEXT NOT NULL,
+    kind       TEXT NOT NULL DEFAULT 'unknown'
+               CHECK (kind IN ('phone', 'laptop', 'desktop', 'unknown')),
+    created_at TEXT NOT NULL DEFAULT {NOW}
+);
+"""
+
+# Most requests kept waiting for an answer, so made-up devices can't fill the database.
+MAX_REQUESTS = 50
+
 
 class Storage:
+    _lock: threading.RLock
+    _db: sqlite3.Connection
+
     def __init__(self, path: Path | str | None = None, key: str | None = None) -> None:
         self._lock = threading.RLock()
         path = str(path if path is not None else DEFAULT_DB_PATH)
 
-        # Create the database folder if it doesn't already exist.
         if path != ":memory:":
             Path(path).parent.mkdir(mode=0o700, parents=True, exist_ok=True)
 
         key = key if key is not None else get_db_key()
 
-        # Only allow encryption keys containing 64 hexadecimal characters.
         if not _KEY_PATTERN.fullmatch(key):
             raise StorageError("The database key must be 64 hex characters.")
 
@@ -117,16 +173,15 @@ class Storage:
             self._migrate()
         except sqlite.DatabaseError as error:
             self._db.close()
-            raise StorageError(
-                "Could not open the database."
-            ) from error
+            raise StorageError("Could not open the database.") from error
 
-    # Checks the database version and creates tables if needed.
     def _migrate(self) -> None:
         version: int = self._db.execute("PRAGMA user_version").fetchone()[0]
         if version < 1:
-            self._db.executescript(SCHEMA)
-        self._db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+            _ = self._db.executescript(SCHEMA)
+        if version < 2:
+            _ = self._db.executescript(SCHEMA_V2)
+        _ = self._db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
         self._db.commit()
 
     def close(self) -> None:
@@ -139,15 +194,13 @@ class Storage:
     def __exit__(self, *_: object) -> None:
         self.close()
 
-    # Helpers for retrieving multiple rows or a single row as dictionaries.
-    def _all(self, sql: str, params: tuple[object, ...] = ()) -> list[dict[str, Any]]:
+    def _all(self, sql: str, params: tuple[object, ...] = ()) -> list[sqlite3.Row]:
         with self._lock:
-            return [dict(row) for row in self._db.execute(sql, params).fetchall()]
+            return self._db.execute(sql, params).fetchall()
 
-    def _one(self, sql: str, params: tuple[object, ...] = ()) -> dict[str, Any] | None:
+    def _one(self, sql: str, params: tuple[object, ...] = ()) -> sqlite3.Row | None:
         with self._lock:
-            row = self._db.execute(sql, params).fetchone()
-        return dict(row) if row else None
+            return self._db.execute(sql, params).fetchone()
 
     # Trusted connections
 
@@ -168,12 +221,13 @@ class Storage:
         name = nickname.strip() or short_id(device_id)
 
         with self._lock, self._db as db:
-            # Update the existing device instead of creating a duplicate.
             _ = db.execute(
-                "INSERT INTO trusted_connections (device_id, nickname, kind) "
-                "VALUES (?, ?, COALESCE(?, 'unknown')) "
-                "ON CONFLICT(device_id) DO UPDATE SET "
-                "nickname = excluded.nickname, kind = COALESCE(?, kind)",
+                """
+                INSERT INTO trusted_connections (device_id, nickname, kind)
+                VALUES (?, ?, COALESCE(?, 'unknown'))
+                ON CONFLICT(device_id) DO UPDATE SET
+                    nickname = excluded.nickname, kind = COALESCE(?, kind)
+                """,
                 (device_id, name, kind, kind),
             )
 
@@ -182,11 +236,11 @@ class Storage:
                 "DELETE FROM blocked_devices WHERE device_id = ?", (device_id,)
             )
 
-    def list_connections(self) -> list[dict[str, Any]]:
+    def list_connections(self) -> list[TrustedRow]:
         rows = self._all("SELECT * FROM trusted_connections ORDER BY created_at, rowid")
         return [_trusted(row) for row in rows]
 
-    def get_connection(self, device_id: str) -> dict[str, Any] | None:
+    def get_connection(self, device_id: str) -> TrustedRow | None:
         row = self._one(
             "SELECT * FROM trusted_connections WHERE device_id = ?", (device_id,)
         )
@@ -222,6 +276,72 @@ class Storage:
             )
             return cursor.rowcount > 0
 
+    def set_mutual(self, device_id: str) -> bool:
+        """The other device trusted us back. False if we don't trust it."""
+        return self._set_flag("mutual", device_id)
+
+    def set_notified(self, device_id: str) -> bool:
+        """The other device got our request. False if we don't trust it."""
+        return self._set_flag("notified", device_id)
+
+    def _set_flag(self, column: Literal["mutual", "notified"], device_id: str) -> bool:
+        with self._lock, self._db as db:
+            cursor = db.execute(
+                f"UPDATE trusted_connections SET {column} = 1 WHERE device_id = ?",
+                (device_id,),
+            )
+            return cursor.rowcount > 0
+
+    # Requests from devices that trust us but that we haven't accepted or blocked
+
+    def add_request(self, device_id: str, name: str, kind: DeviceKind) -> bool:
+        """Save a request, or update its name and kind. True if it is new.
+
+        When MAX_REQUESTS are already waiting, the oldest one is dropped, so a
+        flood of made-up devices can't shut out real requests for good.
+        """
+        device_id = _require_id(device_id)
+        _require(kind in KINDS, f"Unknown device kind: {kind!r}")
+        name = name.strip() or short_id(device_id)
+        with self._lock, self._db as db:
+            known = db.execute(
+                "SELECT 1 FROM requests WHERE device_id = ?", (device_id,)
+            ).fetchone()
+            if not known:
+                _ = db.execute(
+                    """
+                    DELETE FROM requests WHERE device_id NOT IN (
+                        SELECT device_id FROM requests
+                        ORDER BY created_at DESC, rowid DESC LIMIT ?
+                    )
+                    """,
+                    (MAX_REQUESTS - 1,),
+                )
+            _ = db.execute(
+                """
+                INSERT INTO requests (device_id, name, kind) VALUES (?, ?, ?)
+                ON CONFLICT(device_id) DO UPDATE SET
+                    name = excluded.name, kind = excluded.kind
+                """,
+                (device_id, name, kind),
+            )
+        return not known
+
+    def get_request(self, device_id: str) -> RequestRow | None:
+        row = self._one("SELECT * FROM requests WHERE device_id = ?", (device_id,))
+        return cast(RequestRow, _fields(row)) if row else None
+
+    def list_requests(self) -> list[RequestRow]:
+        rows = self._all("SELECT * FROM requests ORDER BY created_at, rowid")
+        return [cast(RequestRow, _fields(row)) for row in rows]
+
+    def delete_request(self, device_id: str) -> bool:
+        with self._lock, self._db as db:
+            cursor = db.execute(
+                "DELETE FROM requests WHERE device_id = ?", (device_id,)
+            )
+            return cursor.rowcount > 0
+
     # Blocked devices
 
     def block_device(
@@ -239,7 +359,6 @@ class Storage:
         _require(kind is None or kind in KINDS, f"Unknown device kind: {kind!r}")
 
         with self._lock, self._db as db:
-            # Get the device's saved information before removing it from trusted devices.
             row = db.execute(
                 "SELECT nickname, kind FROM trusted_connections WHERE device_id = ?",
                 (device_id,),
@@ -249,16 +368,19 @@ class Storage:
                 nickname = nickname or row["nickname"]
                 kind = kind or row["kind"]
 
-            # Add the device to the blocked list, avoiding duplicate entries.
             _ = db.execute(
-                "INSERT INTO blocked_devices (device_id, nickname, kind) "
-                "VALUES (?, ?, COALESCE(?, 'unknown')) ON CONFLICT(device_id) DO NOTHING",
+                """
+                INSERT INTO blocked_devices (device_id, nickname, kind)
+                VALUES (?, ?, COALESCE(?, 'unknown'))
+                ON CONFLICT(device_id) DO NOTHING
+                """,
                 (device_id, nickname, kind),
             )
 
             _ = db.execute(
                 "DELETE FROM trusted_connections WHERE device_id = ?", (device_id,)
             )
+            _ = db.execute("DELETE FROM requests WHERE device_id = ?", (device_id,))
 
     def unblock_device(self, device_id: str) -> bool:
         """Unblock. The device is NOT trusted again; it must be re-added."""
@@ -268,13 +390,16 @@ class Storage:
             )
             return cursor.rowcount > 0
 
-    def list_blocked(self) -> list[dict[str, Any]]:
-        return self._all(
+    def list_blocked(self) -> list[BlockedRow]:
+        rows = self._all(
             "SELECT * FROM blocked_devices ORDER BY blocked_at DESC, rowid DESC"
         )
+        return [cast(BlockedRow, _fields(row)) for row in rows]
 
     def is_blocked(self, device_id: str) -> bool:
-        row = self._one("SELECT 1 FROM blocked_devices WHERE device_id = ?", (device_id,))
+        row = self._one(
+            "SELECT 1 FROM blocked_devices WHERE device_id = ?", (device_id,)
+        )
         return row is not None
 
     # Transfer history
@@ -304,21 +429,26 @@ class Storage:
         name = peer_name.strip() or short_id(peer_id)
 
         with self._lock, self._db as db:
-            # If this transfer ID already exists, update its status and error.
             _ = db.execute(
-                "INSERT INTO transfers (transfer_id, peer_id, peer_name, file_name, "
-                "size, direction, status, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
-                "ON CONFLICT(transfer_id) DO UPDATE SET "
-                "status = excluded.status, error = excluded.error",
+                """
+                INSERT INTO transfers (transfer_id, peer_id, peer_name, file_name,
+                    size, direction, status, error)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(transfer_id) DO UPDATE SET
+                    status = excluded.status, error = excluded.error
+                """,
                 (transfer_id, peer_id, name, file_name, size, direction, status, error),
             )
 
-    def list_transfers(self, limit: int | None = None) -> list[dict[str, Any]]:
+    def list_transfers(self, limit: int | None = None) -> list[TransferRow]:
         """Newest first."""
         sql = "SELECT * FROM transfers ORDER BY created_at DESC, rowid DESC"
-        if limit is None:
-            return self._all(sql)
-        return self._all(sql + " LIMIT ?", (max(0, limit),))
+        rows = (
+            self._all(sql)
+            if limit is None
+            else self._all(sql + " LIMIT ?", (max(0, limit),))
+        )
+        return [cast(TransferRow, _fields(row)) for row in rows]
 
     def delete_transfer(self, transfer_id: str) -> bool:
         """Remove one history entry. Connections and files are not touched."""
@@ -349,31 +479,39 @@ class Storage:
         with self._lock, self._db as db:
             for key, value in updates.items():
                 _ = db.execute(
-                    "INSERT INTO settings (key, value) VALUES (?, ?) "
-                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    """
+                    INSERT INTO settings (key, value) VALUES (?, ?)
+                    ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                    """,
                     (key, json.dumps(value)),
                 )
         return self.get_settings()
 
 
-# Converts the database's 0/1 auto_accept value into a Python True/False.
-def _trusted(row: dict[str, Any]) -> dict[str, Any]:
-    row["auto_accept"] = bool(row["auto_accept"])
-    return row
+# A row as a plain dict, typed as object so it can be cast to one of the row types above.
+def _fields(row: sqlite3.Row) -> object:
+    return dict(row)
 
 
-# Raises an error when a validation condition is not met.
+# Converts the database's 0/1 columns into Python True/False.
+def _trusted(row: sqlite3.Row) -> TrustedRow:
+    trusted = cast(TrustedRow, _fields(row))
+    trusted["auto_accept"] = bool(row["auto_accept"])
+    trusted["mutual"] = bool(row["mutual"])
+    trusted["notified"] = bool(row["notified"])
+    return trusted
+
+
 def _require(condition: bool, message: str) -> None:
     if not condition:
         raise StorageError(message)
 
 
-# Cleans and validates a device ID using Iroh.
 def _require_id(device_id: str) -> str:
     device_id = device_id.strip()
 
     try:
-        iroh.EndpointId.from_string(device_id)
+        _ = iroh.EndpointId.from_string(device_id)
     except iroh.IrohError as error:
         raise StorageError("Invalid device ID") from error
 

@@ -1,8 +1,11 @@
+import importlib
 import tempfile
 import unittest
 from pathlib import Path
 
-from punchdrop.database import Storage, StorageError
+import iroh
+
+from punchdrop.database import MAX_REQUESTS, SCHEMA, Storage, StorageError
 
 
 class TestStorage(unittest.TestCase):
@@ -40,19 +43,19 @@ class TestStorage(unittest.TestCase):
         }
 
         self.assertTrue(self.db_path.exists())
-        self.assertTrue({
-            "trusted_connections",
-            "blocked_devices",
-            "transfers",
-            "settings",
-        }.issubset(tables))
+        self.assertTrue(
+            {
+                "trusted_connections",
+                "blocked_devices",
+                "transfers",
+                "settings",
+            }.issubset(tables)
+        )
 
     def test_schema_version(self):
-        version = self.storage._db.execute(
-            "PRAGMA user_version"
-        ).fetchone()[0]
+        version = self.storage._db.execute("PRAGMA user_version").fetchone()[0]
 
-        self.assertEqual(version, 1)
+        self.assertEqual(version, 2)
 
     def test_reopens_database(self):
         self.storage.save_connection("a" * 64, "Laptop", "laptop")
@@ -109,15 +112,81 @@ class TestStorage(unittest.TestCase):
         self.storage.save_connection("a" * 64, "Laptop")
         self.storage.set_auto_accept("a" * 64, True)
 
-        self.assertTrue(
-            self.storage.get_connection("a" * 64)["auto_accept"]
-        )
+        self.assertTrue(self.storage.get_connection("a" * 64)["auto_accept"])
 
     def test_delete_connection(self):
         self.storage.save_connection("a" * 64, "Laptop")
         self.storage.delete_connection("a" * 64)
 
         self.assertFalse(self.storage.is_trusted("a" * 64))
+
+    def test_new_connections_are_pending(self):
+        self.storage.save_connection("a" * 64, "Laptop")
+        connection = self.storage.get_connection("a" * 64)
+        self.assertFalse(connection["mutual"])
+        self.assertFalse(connection["notified"])
+
+    def test_mutual_and_notified_flags(self):
+        self.storage.save_connection("a" * 64, "Laptop")
+        self.assertTrue(self.storage.set_notified("a" * 64))
+        self.assertTrue(self.storage.set_mutual("a" * 64))
+        connection = self.storage.get_connection("a" * 64)
+        self.assertTrue(connection["mutual"])
+        self.assertTrue(connection["notified"])
+        self.assertFalse(self.storage.set_mutual("b" * 64))
+
+    def test_upgrade_from_version_1_keeps_connections_mutual(self):
+        path = Path(self.temp_dir.name) / "old.db"
+        sqlite = importlib.import_module("sqlcipher3.dbapi2")
+        db = sqlite.connect(str(path))
+        db.execute(f"PRAGMA key = \"x'{self.key}'\"")
+        db.executescript(SCHEMA)
+        db.execute(
+            "INSERT INTO trusted_connections (device_id, nickname) VALUES (?, ?)",
+            ("a" * 64, "Laptop"),
+        )
+        db.execute("PRAGMA user_version = 1")
+        db.commit()
+        db.close()
+
+        upgraded = Storage(path, self.key)
+        self.addCleanup(upgraded.close)
+        connection = upgraded.get_connection("a" * 64)
+        self.assertTrue(connection["mutual"])
+        self.assertTrue(connection["notified"])
+        self.assertEqual(upgraded.list_requests(), [])
+
+    # Connection requests
+
+    def test_add_and_list_requests(self):
+        self.assertTrue(self.storage.add_request("a" * 64, "Laptop", "laptop"))
+        [request] = self.storage.list_requests()
+        self.assertEqual(request["name"], "Laptop")
+        self.assertEqual(self.storage.get_request("a" * 64)["kind"], "laptop")
+
+    def test_repeated_request_updates_instead_of_duplicating(self):
+        self.assertTrue(self.storage.add_request("a" * 64, "Laptop", "laptop"))
+        self.assertFalse(self.storage.add_request("a" * 64, "New name", "desktop"))
+        [request] = self.storage.list_requests()
+        self.assertEqual(request["name"], "New name")
+
+    def test_requests_are_capped(self):
+        ids = [str(iroh.SecretKey.generate().public()) for _ in range(MAX_REQUESTS + 1)]
+        for device_id in ids:
+            self.assertTrue(self.storage.add_request(device_id, "", "unknown"))
+        waiting = [r["device_id"] for r in self.storage.list_requests()]
+        # The oldest request made room for the newest.
+        self.assertEqual(waiting, ids[1:])
+
+    def test_delete_request(self):
+        self.storage.add_request("a" * 64, "Laptop", "laptop")
+        self.assertTrue(self.storage.delete_request("a" * 64))
+        self.assertIsNone(self.storage.get_request("a" * 64))
+
+    def test_blocking_removes_the_request(self):
+        self.storage.add_request("a" * 64, "Laptop", "laptop")
+        self.storage.block_device("a" * 64)
+        self.assertEqual(self.storage.list_requests(), [])
 
     # Blocked devices
 

@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react'
 import { UnplugIcon } from 'lucide-react'
 import AppSidebar from '@/components/AppSidebar'
+import TransferRequestDialog from '@/components/TransferRequestDialog'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { Toaster } from '@/components/ui/toast'
@@ -14,7 +15,19 @@ import Transfers from '@/screens/Transfers'
 
 export default function App() {
     const [page, setPage] = useState<Page>('send')
-    const { available, device, connections, setConnections, settings, transfers } = useBackend()
+    const {
+        available,
+        device,
+        connections,
+        setConnections,
+        requests,
+        blocked,
+        refresh,
+        settings,
+        setSettings,
+        transfers,
+        transferRequests,
+    } = useBackend()
 
     if (!available) {
         return (
@@ -39,19 +52,25 @@ export default function App() {
                 <SidebarInset className="overflow-y-auto px-13 pt-16 pb-12">
                     {page === 'send' && (
                         <Send
-                            connections={connections}
+                            connections={connections.filter((c) => !c.pending)}
                             onAddConnection={() => setPage('connections')}
                             onSent={() => setPage('transfers')}
                         />
                     )}
                     {page === 'connections' && (
-                        <Connections connections={connections} onConnectionsChange={setConnections} />
+                        <Connections
+                            connections={connections}
+                            requests={requests}
+                            blocked={blocked}
+                            onConnectionsChange={setConnections}
+                            onRefresh={refresh}
+                        />
                     )}
                     {page === 'transfers' && <Transfers transfers={transfers} />}
-                    {page === 'settings' && settings && <Settings settings={settings} />}
+                    {page === 'settings' && settings && <Settings settings={settings} onSettingsChange={setSettings} />}
                 </SidebarInset>
             </SidebarProvider>
-            {/* TODO: incoming transfer request dialog (UI-07) and transfer progress notifications (UI-08). */}
+            <TransferRequestDialog requests={transferRequests} />
         </Toaster>
     )
 }

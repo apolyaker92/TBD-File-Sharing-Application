@@ -10,7 +10,7 @@ import iroh
 from punchdrop import network
 from punchdrop.models import NodeStatus
 
-# TODO: tune the timeout; an unreachable device makes Add connection wait this long.
+# How long to try reaching a device before giving up.
 CONNECT_TIMEOUT = 20
 
 T = TypeVar("T")
@@ -43,9 +43,15 @@ def ignore_event(_event: NodeEvent) -> None:
     pass
 
 
+def allow_all(_device_id: str) -> bool:
+    return True
+
+
 class Node:
     on_event: EventHandler
     on_stream: StreamHandler | None
+    # Decides whether a device that connects to us may stay connected.
+    allow: Callable[[str], bool]
     endpoint: iroh.Endpoint | None
     status: NodeStatus
 
@@ -63,6 +69,7 @@ class Node:
         self._key = key
         self.on_event = on_event or ignore_event
         self.on_stream = None
+        self.allow = allow_all
         self._loop = asyncio.new_event_loop()
         self._thread = threading.Thread(target=self._loop.run_forever, daemon=True)
         self._connections = {}
@@ -72,7 +79,6 @@ class Node:
         self.endpoint = None
         self.status = "starting"
 
-    # TODO: reconnect to saved trusted devices on startup and when they come back online.
     def start(self) -> None:
         self._thread.start()
         _ = asyncio.run_coroutine_threadsafe(self._start(), self._loop)
@@ -97,6 +103,10 @@ class Node:
         self._connections.clear()
         assert self.endpoint is not None
         await self.endpoint.close()
+        # Stop background work, like the API's retry loop, before the loop stops.
+        for task in asyncio.all_tasks():
+            if task is not asyncio.current_task():
+                _ = task.cancel()
 
     def ticket(self) -> str | None:
         return network.create_ticket(self.endpoint) if self.endpoint else None
@@ -104,11 +114,36 @@ class Node:
     def is_connected(self, device_id: str) -> bool:
         return device_id in self._connections
 
+    def connected_ids(self) -> list[str]:
+        return list(self._connections)
+
     def path(self, device_id: str) -> str | None:
         return self._paths.get(device_id)
 
     def connection(self, device_id: str) -> iroh.Connection | None:
         return self._connections.get(device_id)
+
+    def disconnect(self, device_id: str) -> None:
+        conn = self._connections.get(device_id)
+        if conn is not None:
+            conn.close(0, b"closing")
+
+    async def open(
+        self, device_id: str, addr: iroh.EndpointAddr | None = None
+    ) -> iroh.Connection:
+        """The connection to a device, connecting if there isn't one yet.
+
+        Without `addr` (from a ticket), the device is looked up by its ID.
+        """
+        conn = self._connections.get(device_id)
+        if conn is None:
+            if addr is None:
+                addr = iroh.EndpointAddr(
+                    iroh.EndpointId.from_string(device_id), None, []
+                )
+            _ = await self._connect(addr)
+            conn = self._connections[device_id]
+        return conn
 
     def submit(self, coro: Coroutine[object, object, T]) -> "Future[T]":
         """Run `coro` on the node's event loop without waiting for it."""
@@ -132,7 +167,6 @@ class Node:
         self.on_event(StatusChanged(self.status))
         self._spawn(self._accept_loop())
 
-    # TODO: refuse devices on the blocked list, and decide what to do with unknown devices (UC-01, BlockedDevice).
     async def _accept_loop(self) -> None:
         assert self.endpoint is not None
         while True:
@@ -155,6 +189,9 @@ class Node:
     # TODO: handle both devices dialing each other at once (two connections open for the same device).
     async def _track(self, conn: iroh.Connection, incoming: bool) -> str:
         device_id = str(conn.remote_id())
+        if incoming and not self.allow(device_id):
+            conn.close(0, b"closing")
+            return ""
         self._connections[device_id] = conn
         path = await network.wait_for_direct_path(conn, seconds=3)
         self._paths[device_id] = path

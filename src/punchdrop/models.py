@@ -6,7 +6,7 @@ from typing import Literal, TypedDict
 
 NodeStatus = Literal["starting", "online", "error", "stopped"]
 DeviceKind = Literal["phone", "laptop", "desktop", "unknown"]
-VerifyFailure = Literal["invalid", "self", "offline", "unreachable"]
+AddFailure = Literal["invalid", "self"]
 TransferDirection = Literal["send", "receive"]
 TransferStatus = Literal["pending", "in_progress", "complete", "failed"]
 
@@ -27,26 +27,38 @@ class Connection(TypedDict):
     online: bool
     status: str
     auto_accept: bool
+    # We added this device but it hasn't accepted yet.
+    pending: bool
+
+
+class ConnectionRequest(TypedDict):
+    id: str
+    short_id: str
+    name: str
+    kind: DeviceKind
+
+
+class BlockedDevice(TypedDict):
+    id: str
+    short_id: str
+    name: str | None
 
 
 class Settings(TypedDict):
     save_dir: str
 
 
-class VerifySuccess(TypedDict):
+class AddSuccess(TypedDict):
     ok: Literal[True]
-    id: str
-    short_id: str
-    status: str
-    existing_name: str | None
+    connections: list[Connection]
 
 
-class VerifyError(TypedDict):
+class AddError(TypedDict):
     ok: Literal[False]
-    reason: VerifyFailure
+    reason: AddFailure
 
 
-VerifyResult = VerifySuccess | VerifyError
+AddResult = AddSuccess | AddError
 
 
 class PickedFile(TypedDict):
@@ -64,6 +76,15 @@ class TransferItem(TypedDict):
     total_bytes: int
     status: TransferStatus
     error: str | None
+
+
+class TransferRequest(TypedDict):
+    """Files a saved device wants to send, waiting for the user to accept or decline."""
+
+    id: str
+    peer_name: str
+    files: list[str]
+    total_bytes: int
 
 
 class NodeStatusEvent(TypedDict):
@@ -87,6 +108,19 @@ class PeerDisconnectedEvent(PeerFields):
     name: Literal["peer_disconnected"]
 
 
+class ConnectionRequestEvent(TypedDict):
+    name: Literal["connection_request"]
+    request: ConnectionRequest
+
+
+class ConnectionsChangedEvent(TypedDict):
+    name: Literal["connections_changed"]
+
+
+class TransferRequestsChangedEvent(TypedDict):
+    name: Literal["transfer_requests_changed"]
+
+
 class FilesDroppedEvent(TypedDict):
     name: Literal["files_dropped"]
     files: list[PickedFile]
@@ -101,6 +135,9 @@ BackendEvent = (
     NodeStatusEvent
     | PeerConnectedEvent
     | PeerDisconnectedEvent
+    | ConnectionRequestEvent
+    | ConnectionsChangedEvent
     | FilesDroppedEvent
     | TransferUpdatedEvent
+    | TransferRequestsChangedEvent
 )
