@@ -290,6 +290,14 @@ class TestApi(unittest.TestCase):
         self.add("Cole")
         self.assertTrue(self.api._allow(self.other_id))
 
+    def test_waiting_requests_do_not_skip_the_stranger_limit(self):
+        self.receive_trust()  # leaves a request
+        strangers = [
+            str(iroh.SecretKey.generate().public()) for _ in range(MAX_STRANGERS)
+        ]
+        self.node.connected.update(strangers)
+        self.assertFalse(self.api._allow(self.other_id))
+
     def test_strangers_get_one_stream_at_a_time(self):
         stream = FakeStream()
         self.api._busy_strangers.add(self.other_id)
@@ -368,6 +376,7 @@ class TestApi(unittest.TestCase):
 
         self.assertTrue(asyncio.run(run()))
         self.assertEqual(seen[0]["peer_name"], "Cole")
+        self.assertEqual(seen[0]["peer_short_id"], short_id(self.other_id))
         self.assertEqual(seen[0]["files"], ["a.txt", "b.txt"])
         self.assertEqual(seen[0]["total_bytes"], 3)
         self.assertEqual(self.api.list_transfer_requests(), [])

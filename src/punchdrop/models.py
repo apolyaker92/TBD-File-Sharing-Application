@@ -83,6 +83,7 @@ class TransferRequest(TypedDict):
 
     id: str
     peer_name: str
+    peer_short_id: str
     files: list[str]
     total_bytes: int
 

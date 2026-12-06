@@ -24,7 +24,7 @@ trust: version is 1. name is the sending device's name (at most 64 characters, w
 
 A device that is blocked gets no reply. Its connections are closed straight away, and it can't tell it was blocked. Keep at most 50 requests waiting; a new one replaces the oldest, so made-up devices can't fill the database or push out real requests. A repeated request from the same device updates it without telling the user again.
 
-Devices we don't know get one stream at a time, and at most 20 of them can be connected at once. Saved devices and devices with a waiting request are always let in.
+Devices we don't know get one stream at a time, and at most 20 of them can be connected at once. Saved devices are always let in. A request from a blocked device is dropped, and a trust message only updates a saved device, so it can never undo a block or a removal.
 
 ## Sending files
 

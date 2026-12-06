@@ -79,6 +79,7 @@ export interface TransferItem {
 export interface TransferRequest {
     id: string
     peer_name: string
+    peer_short_id: string
     files: string[]
     total_bytes: number
 }

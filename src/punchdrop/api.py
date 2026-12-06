@@ -200,18 +200,16 @@ class Api:
         contact = self._storage.get_connection(device_id)
         return contact["nickname"] if contact else None
 
-    def _known(self, device_id: str) -> bool:
-        return (
-            self._storage.get_connection(device_id) is not None
-            or self._storage.get_request(device_id) is not None
-        )
-
     def _allow(self, device_id: str) -> bool:
         if self._storage.is_blocked(device_id):
             return False
-        if self._known(device_id):
+        if self._storage.get_connection(device_id) is not None:
             return True
-        strangers = [d for d in self._node.connected_ids() if not self._known(d)]
+        strangers = [
+            d
+            for d in self._node.connected_ids()
+            if self._storage.get_connection(d) is None
+        ]
         return len(strangers) < MAX_STRANGERS
 
     def _on_node_event(self, event: NodeEvent) -> None:
@@ -523,11 +521,13 @@ class Api:
         contact = self._storage.get_connection(device_id)
         if contact is not None:
             # Keep a nickname the user chose; replace the short ID placeholder.
+            # Only updates: if the user just removed or blocked it, that wins.
             if contact["nickname"] == short_id(device_id):
                 contact["nickname"] = name
-            self._storage.save_connection(device_id, contact["nickname"], kind)
+            changed = self._storage.update_connection(
+                device_id, contact["nickname"], kind
+            )
             _ = self._storage.set_mutual(device_id)
-            changed = True
         else:
             # A repeated request only updates the saved one, without telling the user again.
             changed = self._storage.add_request(device_id, name, kind)
@@ -589,13 +589,14 @@ class Api:
             return False
         if contact["auto_accept"]:
             return True
-        return await self._ask(contact["nickname"], offer)
+        return await self._ask(device_id, contact["nickname"], offer)
 
-    async def _ask(self, peer_name: str, offer: transfer.Offer) -> bool:
+    async def _ask(self, device_id: str, peer_name: str, offer: transfer.Offer) -> bool:
         """Show the offer to the user and wait for their answer (UC-04)."""
         request = TransferRequest(
             id=uuid.uuid4().hex,
             peer_name=peer_name,
+            peer_short_id=short_id(device_id),
             files=[file.name for file in offer.files],
             total_bytes=sum(file.size for file in offer.files),
         )

@@ -34,7 +34,8 @@ export default function TransferRequestDialog({ requests }: TransferRequestDialo
                     <DialogHeader>
                         <DialogTitle>{request.peer_name} wants to send you files</DialogTitle>
                         <DialogDescription>
-                            {count} {count === 1 ? 'file' : 'files'} · {formatBytes(request.total_bytes)}
+                            <span className="font-mono">{request.peer_short_id}</span> · {count}{' '}
+                            {count === 1 ? 'file' : 'files'} · {formatBytes(request.total_bytes)}
                         </DialogDescription>
                     </DialogHeader>
                     <ul className="text-sm break-all">

@@ -178,6 +178,19 @@ class TestStorage(unittest.TestCase):
         # The oldest request made room for the newest.
         self.assertEqual(waiting, ids[1:])
 
+    def test_blocked_devices_cannot_leave_requests(self):
+        self.storage.block_device("a" * 64)
+        self.assertFalse(self.storage.add_request("a" * 64, "Laptop", "laptop"))
+        self.assertEqual(self.storage.list_requests(), [])
+
+    def test_update_connection_never_adds_or_unblocks(self):
+        self.assertFalse(self.storage.update_connection("a" * 64, "Laptop", "laptop"))
+        self.storage.save_connection("b" * 64, "Desktop")
+        self.storage.block_device("b" * 64)
+        self.assertFalse(self.storage.update_connection("b" * 64, "Desktop", "desktop"))
+        self.assertIsNone(self.storage.get_connection("b" * 64))
+        self.assertTrue(self.storage.is_blocked("b" * 64))
+
     def test_delete_request(self):
         self.storage.add_request("a" * 64, "Laptop", "laptop")
         self.assertTrue(self.storage.delete_request("a" * 64))

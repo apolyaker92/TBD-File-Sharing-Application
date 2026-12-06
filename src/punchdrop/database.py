@@ -236,6 +236,20 @@ class Storage:
                 "DELETE FROM blocked_devices WHERE device_id = ?", (device_id,)
             )
 
+    def update_connection(
+        self, device_id: str, nickname: str, kind: DeviceKind
+    ) -> bool:
+        """Update a saved device's name and kind. Never adds or unblocks one. False if not saved."""
+        device_id = _require_id(device_id)
+        _require(kind in KINDS, f"Unknown device kind: {kind!r}")
+        name = nickname.strip() or short_id(device_id)
+        with self._lock, self._db as db:
+            cursor = db.execute(
+                "UPDATE trusted_connections SET nickname = ?, kind = ? WHERE device_id = ?",
+                (name, kind, device_id),
+            )
+            return cursor.rowcount > 0
+
     def list_connections(self) -> list[TrustedRow]:
         rows = self._all("SELECT * FROM trusted_connections ORDER BY created_at, rowid")
         return [_trusted(row) for row in rows]
@@ -295,7 +309,7 @@ class Storage:
     # Requests from devices that trust us but that we haven't accepted or blocked
 
     def add_request(self, device_id: str, name: str, kind: DeviceKind) -> bool:
-        """Save a request, or update its name and kind. True if it is new.
+        """Save a request, or update its name and kind. True if it is new, False if blocked.
 
         When MAX_REQUESTS are already waiting, the oldest one is dropped, so a
         flood of made-up devices can't shut out real requests for good.
@@ -304,6 +318,11 @@ class Storage:
         _require(kind in KINDS, f"Unknown device kind: {kind!r}")
         name = name.strip() or short_id(device_id)
         with self._lock, self._db as db:
+            blocked = db.execute(
+                "SELECT 1 FROM blocked_devices WHERE device_id = ?", (device_id,)
+            ).fetchone()
+            if blocked:
+                return False
             known = db.execute(
                 "SELECT 1 FROM requests WHERE device_id = ?", (device_id,)
             ).fetchone()
